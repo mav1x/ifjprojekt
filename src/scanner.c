@@ -43,7 +43,6 @@ static void buf_clear(void) {
 }
 
 static int buf_append(char c) {
-  // +1 pro ukoncovaci nulu '\0'
   if (lex_buf.len + 1 >= lex_buf.cap) {
     size_t new_cap = lex_buf.cap * 2;
     char *new_data = (char *)realloc(lex_buf.data, new_cap);
@@ -78,14 +77,12 @@ static void buf_free(void) {
 #define MAX_INDENT_DEPTH 256
 
 // Stavove promenne pro odsazeni a zavorky
-static int
-    indent_stack[MAX_INDENT_DEPTH]; // Zasobnik urovni odsazeni (pocet mezer)
-static int indent_top = 0;          // Index vrcholu zasobniku (zacina na 0)
-static int pending_dedents = 0; // Pocet TOKEN_DEDENT, ktere cekaji na odeslani
-static bool at_line_start = true; // Jsme na zacatku noveho fyzickeho radku?
-static int paren_depth = 0;       // Hloubka zanoreni kulatych zavorek (...)
-static bool eof_dedents_done =
-    false; // Uz jsme na konci souboru uzavreli vsechny bloky?
+static int indent_stack[MAX_INDENT_DEPTH]; // Urovne odsazeni
+static int indent_top = 0;                 // Vrchol zasobniku
+static int pending_dedents = 0;            // Cekajici DEDENT tokeny
+static bool at_line_start = true;          // Zacatek radku
+static int paren_depth = 0;                // Zanoreni zavorek
+static bool eof_dedents_done = false;      // Uzavreni bloku na EOF
 
 // Precte dalsi znak ze vstupu a aktualizuje cislo radku
 static int read_char(void) {
