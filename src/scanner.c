@@ -367,6 +367,319 @@ static int scan_number(int c, Token *token) {
   return ERR_OK;
 }
 
+// Preskoci vnoreny blokovy komentar /* ... */
+static int skip_block_comment(bool *had_newline) {
+  int depth = 1;
+  *had_newline = false;
+
+  while (depth > 0) {
+    int c = read_char();
+    if (c == EOF) {
+      return ERR_LEX;
+    }
+    if (c == '\n') {
+      *had_newline = true;
+    } else if (c == '/') {
+      int next = read_char();
+      if (next == '*') {
+        depth++;
+      } else {
+        unread_char(next);
+      }
+    } else if (c == '*') {
+      int next = read_char();
+      if (next == '/') {
+        depth--;
+      } else {
+        unread_char(next);
+      }
+    }
+  }
+  return ERR_OK;
+}
+
+// Hlavni funkce skeneru
+int get_next_token(Token *token) {
+  if (token == NULL || src_file == NULL) {
+    return ERR_INTERNAL;
+  }
+
+  while (true) {
+    token->line = current_line;
+
+    // Odeslani cekajicich TOKEN_DEDENT
+    if (pending_dedents > 0) {
+      pending_dedents--;
+      token->type = TOKEN_DEDENT;
+      return ERR_OK;
+    }
+
+    // Zpracovani zacatku noveho radku
+    if (at_line_start) {
+      int spaces = 0;
+      int c;
+
+      while ((c = read_char()) == ' ') {
+        spaces++;
+      }
+
+      // Tabulator na zacatku neprazdneho radku
+      if (c == '\t') {
+        int after_tab = read_char();
+        if (after_tab != '\n' && after_tab != '\r' && after_tab != EOF) {
+          return ERR_LEX;
+        }
+        c = after_tab;
+      }
+
+      // Prazdny radek nebo radkovy komentar - ignore
+      if (c == '\n') {
+        continue;
+      }
+      if (c == '\r') {
+        int next = read_char();
+        if (next != '\n')
+          unread_char(next);
+        continue;
+      }
+      if (c == '/') {
+        int next = read_char();
+        if (next == '/') {
+          while ((c = read_char()) != '\n' && c != EOF)
+            ;
+          continue;
+        }
+        unread_char(next);
+      }
+
+      // Konec souboru - uzavirani bloku
+      if (c == EOF) {
+        if (!eof_dedents_done && indent_top > 0) {
+          eof_dedents_done = true;
+          pending_dedents = indent_top - 1;
+          indent_top = 0;
+          token->type = TOKEN_DEDENT;
+          return ERR_OK;
+        }
+        token->type = TOKEN_EOF;
+        return ERR_OK;
+      }
+
+      unread_char(c);
+      at_line_start = false;
+
+      if (paren_depth == 0) {
+        int current_indent = indent_stack[indent_top];
+        if (spaces > current_indent) {
+          if (indent_top + 1 >= MAX_INDENT_DEPTH) {
+            return ERR_INTERNAL;
+          }
+          indent_stack[++indent_top] = spaces;
+          token->type = TOKEN_INDENT;
+          return ERR_OK;
+        } else if (spaces < current_indent) {
+          while (indent_top > 0 && indent_stack[indent_top] > spaces) {
+            indent_top--;
+            pending_dedents++;
+          }
+          if (indent_stack[indent_top] != spaces) {
+            return ERR_LEX;
+          }
+          pending_dedents--;
+          token->type = TOKEN_DEDENT;
+          return ERR_OK;
+        }
+      }
+    }
+
+    // Cteni tokenu na radku
+    int c = read_char();
+    token->line = current_line;
+
+    if (c == ' ' || c == '\t' || c == '\r') {
+      continue;
+    }
+
+    if (c == '\n') {
+      at_line_start = true;
+      if (paren_depth == 0) {
+        token->type = TOKEN_EOL;
+        return ERR_OK;
+      }
+      continue;
+    }
+
+    if (c == EOF) {
+      at_line_start = true;
+      if (paren_depth > 0) {
+        return ERR_LEX;
+      }
+      token->type = TOKEN_EOL;
+      return ERR_OK;
+    }
+
+    if (isalpha((unsigned char)c) || c == '_') {
+      return scan_identifier(c, token);
+    }
+
+    if (isdigit((unsigned char)c)) {
+      return scan_number(c, token);
+    }
+
+    if (c == '.') {
+      int next = read_char();
+      unread_char(next);
+      if (next != EOF && isdigit((unsigned char)next)) {
+        return scan_number('.', token);
+      }
+      token->type = TOKEN_DOT;
+      return ERR_OK;
+    }
+
+    if (c == '"') {
+      int c2 = read_char();
+      if (c2 == '"') {
+        int c3 = read_char();
+        if (c3 == '"') {
+          return read_multiline_string(token);
+        }
+        unread_char(c3);
+        unread_char(c2);
+        return read_string(token);
+      }
+      unread_char(c2);
+      return read_string(token);
+    }
+
+    if (c == '@') {
+      char m[5];
+      for (int i = 0; i < 4; i++) {
+        int ch = read_char();
+        if (ch == EOF)
+          return ERR_LEX;
+        m[i] = (char)ch;
+      }
+      m[4] = '\0';
+      int after = read_char();
+      if (strcmp(m, "main") != 0 ||
+          (after != EOF && (isalnum((unsigned char)after) || after == '_'))) {
+        return ERR_LEX;
+      }
+      unread_char(after);
+      token->type = TOKEN_AT_MAIN;
+      return ERR_OK;
+    }
+
+    if (c == '/') {
+      int next = read_char();
+      if (next == '/') {
+        while ((c = read_char()) != '\n' && c != EOF)
+          ;
+        unread_char(c);
+        continue;
+      } else if (next == '*') {
+        bool had_nl = false;
+        int err = skip_block_comment(&had_nl);
+        if (err != ERR_OK)
+          return err;
+
+        if (had_nl) {
+          while ((c = read_char()) == ' ' || c == '\t' || c == '\r')
+            ;
+          if (c == '/') {
+            int n2 = read_char();
+            if (n2 == '/') {
+              while ((c = read_char()) != '\n' && c != EOF)
+                ;
+            } else {
+              return ERR_LEX;
+            }
+          }
+          if (c != '\n' && c != EOF) {
+            return ERR_LEX;
+          }
+          unread_char(c);
+        }
+        continue;
+      }
+      unread_char(next);
+      token->type = TOKEN_DIV;
+      return ERR_OK;
+    }
+
+    switch (c) {
+    case '+':
+      token->type = TOKEN_PLUS;
+      return ERR_OK;
+    case '-':
+      token->type = TOKEN_MINUS;
+      return ERR_OK;
+    case '*':
+      token->type = TOKEN_MUL;
+      return ERR_OK;
+    case ':':
+      token->type = TOKEN_COLON;
+      return ERR_OK;
+    case ',':
+      token->type = TOKEN_COMMA;
+      return ERR_OK;
+    case ';':
+      token->type = TOKEN_SEMICOLON;
+      return ERR_OK;
+    case '(':
+      paren_depth++;
+      token->type = TOKEN_LPAREN;
+      return ERR_OK;
+    case ')':
+      if (paren_depth <= 0)
+        return ERR_SYNTAX;
+      paren_depth--;
+      token->type = TOKEN_RPAREN;
+      return ERR_OK;
+    case '=': {
+      int next = read_char();
+      if (next == '=') {
+        token->type = TOKEN_EQ;
+      } else {
+        unread_char(next);
+        token->type = TOKEN_ASSIGN;
+      }
+      return ERR_OK;
+    }
+    case '!': {
+      int next = read_char();
+      if (next == '=') {
+        token->type = TOKEN_NEQ;
+        return ERR_OK;
+      }
+      return ERR_LEX;
+    }
+    case '<': {
+      int next = read_char();
+      if (next == '=') {
+        token->type = TOKEN_LTE;
+      } else {
+        unread_char(next);
+        token->type = TOKEN_LT;
+      }
+      return ERR_OK;
+    }
+    case '>': {
+      int next = read_char();
+      if (next == '=') {
+        token->type = TOKEN_GTE;
+      } else {
+        unread_char(next);
+        token->type = TOKEN_GT;
+      }
+      return ERR_OK;
+    }
+    default:
+      return ERR_LEX;
+    }
+  }
+}
+
 // Inicializace skeneru
 int scanner_init(FILE *source) {
   if (source == NULL) {
