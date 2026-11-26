@@ -15,14 +15,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-typedef enum {
-  TYPE_INT,
-  TYPE_DOUBLE,
-  TYPE_STRING,
-  TYPE_UNIT,
-  TYPE_BOOL,
-  TYPE_UNKNOWN
-} DataType;
+#include "datatype.h"
 
 typedef enum { SYM_VAR, SYM_FUNC } SymKind;
 
