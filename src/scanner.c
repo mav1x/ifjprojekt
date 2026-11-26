@@ -298,7 +298,7 @@ static int scan_number(int c, Token *token) {
         return ERR_LEX;
       }
       is_double = true;
-      state = NUM_FRAC;
+      state = NUM_DOT_START;
       if (buf_append('.') != ERR_OK)
         return ERR_INTERNAL;
 
@@ -430,6 +430,33 @@ int get_next_token(Token *token) {
         c = after_tab;
       }
 
+      while (c == '/') {
+        int next = read_char();
+        if (next == '/') {
+          while ((c = read_char()) != '\n' && c != EOF)
+            ;
+          break;
+        } else if (next == '*') {
+          bool had_nl = false;
+          int err = skip_block_comment(&had_nl);
+          if (err != ERR_OK) {
+            return err;
+          }
+          while ((c = read_char()) == ' ')
+            ;
+          if (c == '\t') {
+            int after_tab = read_char();
+            if (after_tab != '\n' && after_tab != '\r' && after_tab != EOF) {
+              return ERR_LEX;
+            }
+            c = after_tab;
+          }
+        } else {
+          unread_char(next);
+          break;
+        }
+      }
+
       if (c == '\n') {
         continue;
       }
@@ -438,15 +465,6 @@ int get_next_token(Token *token) {
         if (next != '\n')
           unread_char(next);
         continue;
-      }
-      if (c == '/') {
-        int next = read_char();
-        if (next == '/') {
-          while ((c = read_char()) != '\n' && c != EOF)
-            ;
-          continue;
-        }
-        unread_char(next);
       }
 
       if (c == EOF) {

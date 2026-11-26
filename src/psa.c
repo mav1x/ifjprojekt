@@ -73,6 +73,19 @@ typedef struct {
   int top;
 } PsaStack;
 
+static bool is_builtin_func(const char *name) {
+  static const char *const builtins[] = {
+      "readInt", "readDouble", "readString", "print",
+      "length",  "substring",  "strcmp",     "ord",
+      "chr",     "int2double", "double2int"};
+  for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
+    if (strcmp(name, builtins[i]) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static void psa_clear_token(Token *tok) {
   if (tok == NULL) {
     return;
@@ -299,46 +312,7 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
       return err;
     }
 
-    // Volani vestavene funkce ifj26.jmeno(...)
-    if (strcmp(first_id, "ifj26") == 0 && curr->type == TOKEN_DOT) {
-      free(first_id);
-      err = get_next_token(curr);
-      if (err != ERR_OK) {
-        return err;
-      }
-      if (curr->type != TOKEN_ID) {
-        psa_clear_token(curr);
-        return ERR_SYNTAX;
-      }
-
-      char *fn_name = curr->value.str_val;
-      curr->value.str_val = NULL;
-
-      err = get_next_token(curr);
-      if (err != ERR_OK || curr->type != TOKEN_LPAREN) {
-        free(fn_name);
-        psa_clear_token(curr);
-        return (err != ERR_OK) ? err : ERR_SYNTAX;
-      }
-
-      ExprNode *call_node = expr_node_create(EXPR_CALL, line);
-      if (call_node == NULL) {
-        free(fn_name);
-        return ERR_INTERNAL;
-      }
-      call_node->value.str_val = fn_name;
-      call_node->is_builtin = true;
-
-      err = parse_call_args(curr, &call_node->args, &call_node->arg_count);
-      if (err != ERR_OK) {
-        expr_tree_free(call_node);
-        return err;
-      }
-      *out_node = call_node;
-      return ERR_OK;
-    }
-
-    // Volani uzivatelske funkce jmeno(...)
+    // Volani funkce jmeno(...)
     if (curr->type == TOKEN_LPAREN) {
       ExprNode *call_node = expr_node_create(EXPR_CALL, line);
       if (call_node == NULL) {
@@ -346,7 +320,7 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
         return ERR_INTERNAL;
       }
       call_node->value.str_val = first_id;
-      call_node->is_builtin = false;
+      call_node->is_builtin = is_builtin_func(first_id);
 
       err = parse_call_args(curr, &call_node->args, &call_node->arg_count);
       if (err != ERR_OK) {
