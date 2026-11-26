@@ -116,10 +116,12 @@ int symtable_init_builtins(SymTable *global_funcs) {
     return ERR_INTERNAL;
   }
 
-  // 1. print(...) -> Unit (variadická, přijímá libovolný typ)
-  if (add_builtin(global_funcs, "print", TYPE_UNIT, true, 0, NULL) != ERR_OK) {
-    return ERR_INTERNAL;
-  }
+  // 1. print(term) -> Unit (1 parametr libovolného typu -> TYPE_UNKNOWN)
+DataType p_print[] = {TYPE_UNKNOWN};
+if (add_builtin(global_funcs, "print", TYPE_UNIT, false, 1, p_print) !=
+    ERR_OK) {
+  return ERR_INTERNAL;
+}
 
   // 2. readLine() -> String
   if (add_builtin(global_funcs, "readLine", TYPE_STRING, false, 0, NULL) !=
@@ -160,9 +162,9 @@ int symtable_init_builtins(SymTable *global_funcs) {
     return ERR_INTERNAL;
   }
 
-  // 8. substr(s: String, i: Int, n: Int) -> String
+  // 8. subStr(s: String, i: Int, n: Int) -> String
   DataType p_substr[] = {TYPE_STRING, TYPE_INT, TYPE_INT};
-  if (add_builtin(global_funcs, "substr", TYPE_STRING, false, 3, p_substr) !=
+  if (add_builtin(global_funcs, "subStr", TYPE_STRING, false, 3, p_substr) !=
       ERR_OK) {
     return ERR_INTERNAL;
   }
