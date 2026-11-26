@@ -103,6 +103,8 @@ static void test_emit_sections(void) {
   emit_set_section(EMIT_SEC_FUNCS);
   emit("LABEL %s", "$$helper");
   emit("RETURN");
+  emit_set_section(EMIT_SEC_GLOBALS);
+  emit("DEFVAR %s", "GF@$$tmp");
   emit_set_section(EMIT_SEC_MAIN);
   emit("EXIT %s", "int@0");
   check("emit_status OK", emit_status() == ERR_OK);
@@ -111,6 +113,7 @@ static void test_emit_sections(void) {
   check("emit_flush OK", err == ERR_OK);
   check_str("poradi sekci", out,
             ".IFJcode26\n"
+            "DEFVAR GF@$$tmp\n"
             "CALL $$main\n"
             "EXIT int@0\n"
             "LABEL $$helper\n"

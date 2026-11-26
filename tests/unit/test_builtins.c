@@ -91,8 +91,13 @@ static void test_check_args(void) {
   check("subStr malo argumentu",
         builtin_check_args(sub, sub_ok, 2) == ERR_SEM_PARAM);
   check("toInt(Double)", builtin_check_args(to_int, dbl, 1) == ERR_OK);
-  check("toInt(Int) bez konverze",
-        builtin_check_args(to_int, integer, 1) == ERR_SEM_PARAM);
+  check("toInt(Int) s konverzi Int -> Double",
+        builtin_check_args(to_int, integer, 1) == ERR_OK);
+  check("toInt(String)", builtin_check_args(to_int, str, 1) == ERR_SEM_PARAM);
+  check("subStr(Double misto Int)",
+        builtin_check_args(sub, (DataType[]){TYPE_STRING, TYPE_INT,
+                                             TYPE_DOUBLE},
+                           3) == ERR_SEM_PARAM);
   check("readInt()", builtin_check_args(read, NULL, 0) == ERR_OK);
   check("readInt(Int)",
         builtin_check_args(read, integer, 1) == ERR_SEM_PARAM);

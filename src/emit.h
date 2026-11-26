@@ -19,8 +19,9 @@
 
 // Sekce vystupniho bufferu (vypisuji se v tomto poradi)
 typedef enum {
-  EMIT_SEC_MAIN,  // Hlavni kod programu
-  EMIT_SEC_FUNCS, // Pomocne funkce vypsane za hlavnim kodem
+  EMIT_SEC_GLOBALS, // Definice globalnich promennych (provedou se prvni)
+  EMIT_SEC_MAIN,    // Hlavni kod programu
+  EMIT_SEC_FUNCS,   // Pomocne funkce vypsane za hlavnim kodem
   EMIT_SEC_COUNT
 } EmitSection;
 

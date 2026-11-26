@@ -36,10 +36,11 @@ $(OBJ_DIR):
 # Test test_<modul> se linkuje jen s <modul>.o a moduly z TEST_DEPS_<modul>
 TEST_DEPS_emit :=
 TEST_DEPS_builtins :=
+TEST_DEPS_gen_builtins := emit builtins
 
 .SECONDEXPANSION:
 $(OBJ_DIR)/tests/test_%: $(UNIT_DIR)/test_%.c $(OBJ_DIR)/%.o \
-    $$(patsubst %,$(OBJ_DIR)/%.o,$$(TEST_DEPS_$$*))
+    $$(addprefix $(OBJ_DIR)/,$$(addsuffix .o,$$(TEST_DEPS_$$*)))
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -I$(SRC_DIR) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
@@ -48,8 +49,12 @@ test-unit: $(UNIT_BINS)
 	  echo "== $$t"; ./$$t || status=1; \
 	done; exit $$status
 
-test-code:
-	@IC26INT="$(IC26INT)" sh tests/run_code_tests.sh
+# Rucne psane testy a programy vygenerovane testem vestavenych funkci
+test-code: $(OBJ_DIR)/tests/test_gen_builtins
+	@IC26INT="$(IC26INT)" sh tests/run_code_tests.sh tests/code
+	@mkdir -p $(OBJ_DIR)/code/builtins
+	@./$< --emit-dir $(OBJ_DIR)/code/builtins
+	@IC26INT="$(IC26INT)" sh tests/run_code_tests.sh $(OBJ_DIR)/code/builtins
 
 test: test-unit test-code
 

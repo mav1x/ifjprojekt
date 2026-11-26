@@ -44,9 +44,10 @@ const BuiltinInfo *builtin_get(BuiltinId id) {
   return &builtin_table[id];
 }
 
-// Any prijme cokoliv, jinak se typy musi shodovat presne (bez Int -> Double)
+// Any prijme cokoliv; jedina implicitni konverze IFJ26 je Int -> Double
 bool builtin_param_accepts(DataType param, DataType arg) {
-  return param == TYPE_ANY || param == arg;
+  return param == TYPE_ANY || param == arg ||
+         (param == TYPE_DOUBLE && arg == TYPE_INT);
 }
 
 int builtin_check_args(const BuiltinInfo *info, const DataType *arg_types,
