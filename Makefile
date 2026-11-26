@@ -35,6 +35,7 @@ $(OBJ_DIR):
 
 # Test test_<modul> se linkuje jen s <modul>.o a moduly z TEST_DEPS_<modul>
 TEST_DEPS_emit :=
+TEST_DEPS_builtins :=
 
 .SECONDEXPANSION:
 $(OBJ_DIR)/tests/test_%: $(UNIT_DIR)/test_%.c $(OBJ_DIR)/%.o \
