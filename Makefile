@@ -18,7 +18,7 @@ UNIT_BINS := $(patsubst $(UNIT_DIR)/%.c,$(OBJ_DIR)/tests/%,$(UNIT_SRCS))
 
 IC26INT ?= ic26int
 
-.PHONY: all build test test-unit test-code clean
+.PHONY: all build test test-unit test-code test-prog clean
 
 all: build
 
@@ -37,6 +37,7 @@ $(OBJ_DIR):
 TEST_DEPS_emit :=
 TEST_DEPS_builtins :=
 TEST_DEPS_gen_builtins := emit builtins
+TEST_DEPS_gen_builtin_node := gen_builtins emit builtins
 
 .SECONDEXPANSION:
 $(OBJ_DIR)/tests/test_%: $(UNIT_DIR)/test_%.c $(OBJ_DIR)/%.o \
@@ -50,11 +51,17 @@ test-unit: $(UNIT_BINS)
 	done; exit $$status
 
 # Rucne psane testy a programy vygenerovane testem vestavenych funkci
-test-code: $(OBJ_DIR)/tests/test_gen_builtins
+GEN_TESTS := $(OBJ_DIR)/tests/test_gen_builtins $(OBJ_DIR)/tests/test_gen_builtin_node
+
+test-code: $(GEN_TESTS)
 	@IC26INT="$(IC26INT)" sh tests/run_code_tests.sh tests/code
 	@mkdir -p $(OBJ_DIR)/code/builtins
-	@./$< --emit-dir $(OBJ_DIR)/code/builtins
+	@for t in $(GEN_TESTS); do ./$$t --emit-dir $(OBJ_DIR)/code/builtins || exit 1; done
 	@IC26INT="$(IC26INT)" sh tests/run_code_tests.sh $(OBJ_DIR)/code/builtins
+
+# Cele programy IFJ26 prelozene prekladacem a spustene v interpretu
+test-prog: $(TARGET)
+	@IFJ26=./$(TARGET) IC26INT="$(IC26INT)" sh tests/run_prog_tests.sh tests/prog
 
 test: test-unit test-code
 
