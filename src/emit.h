@@ -21,7 +21,8 @@
 typedef enum {
   EMIT_SEC_GLOBALS, // Definice globalnich promennych (provedou se prvni)
   EMIT_SEC_MAIN,    // Hlavni kod programu
-  EMIT_SEC_FUNCS,   // Pomocne funkce vypsane za hlavnim kodem
+  EMIT_SEC_FUNCS,   // Uzivatelske funkce vypsane za hlavnim kodem
+  EMIT_SEC_HELPERS, // Pomocne funkce vestavenych funkci (napr. subStr)
   EMIT_SEC_COUNT
 } EmitSection;
 

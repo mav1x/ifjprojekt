@@ -211,7 +211,8 @@ static void define_substr(void) {
   if (substr_defined) {
     return;
   }
-  EmitSection prev = section_push(EMIT_SEC_FUNCS);
+  // Vlastni sekce: definice muze vzniknout uprostred generovane funkce
+  EmitSection prev = section_push(EMIT_SEC_HELPERS);
   emit("LABEL %s", SUBSTR_LABEL);
   emit("POPS %s", TMP2); // end
   emit("POPS %s", TMP1); // start, dale index aktualniho znaku
