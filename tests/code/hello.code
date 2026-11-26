@@ -1,0 +1,8 @@
+.IFJcode26
+# Kontrola testovaciho skriptu: vystup retezce s escape sekvencemi
+WRITE string@Ahoj\032svete\035\092\010
+DEFVAR GF@x
+MOVE GF@x int@42
+WRITE GF@x
+WRITE string@\010
+EXIT int@0
