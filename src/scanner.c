@@ -81,6 +81,7 @@ static int pending_dedents = 0;
 static bool at_line_start = true;
 static int paren_depth = 0;
 static bool eof_dedents_done = false;
+static bool saw_eol_since_last_token = false;
 
 static int read_char(void) {
   int c = fgetc(src_file);
@@ -398,7 +399,7 @@ static int skip_block_comment(bool *had_newline) {
   return ERR_OK;
 }
 
-int get_next_token(Token *token) {
+static int get_next_token_internal(Token *token) {
   if (token == NULL || src_file == NULL) {
     return ERR_INTERNAL;
   }
@@ -442,6 +443,9 @@ int get_next_token(Token *token) {
           if (err != ERR_OK) {
             return err;
           }
+          if (had_nl) {
+            saw_eol_since_last_token = true;
+          }
           while ((c = read_char()) == ' ')
             ;
           if (c == '\t') {
@@ -458,12 +462,14 @@ int get_next_token(Token *token) {
       }
 
       if (c == '\n') {
+        saw_eol_since_last_token = true;
         continue;
       }
       if (c == '\r') {
         int next = read_char();
         if (next != '\n')
           unread_char(next);
+        saw_eol_since_last_token = true;
         continue;
       }
 
@@ -515,6 +521,7 @@ int get_next_token(Token *token) {
 
     if (c == '\n') {
       at_line_start = true;
+      saw_eol_since_last_token = true;
       if (paren_depth == 0) {
         token->type = TOKEN_EOL;
         return ERR_OK;
@@ -597,6 +604,7 @@ int get_next_token(Token *token) {
           return err;
 
         if (had_nl) {
+          saw_eol_since_last_token = true;
           while ((c = read_char()) == ' ' || c == '\t' || c == '\r')
             ;
           if (c == '/') {
@@ -693,6 +701,19 @@ int get_next_token(Token *token) {
   }
 }
 
+int get_next_token(Token *token) {
+  if (token == NULL) {
+    return ERR_INTERNAL;
+  }
+  bool had_eol = saw_eol_since_last_token;
+  int err = get_next_token_internal(token);
+  if (err == ERR_OK) {
+    token->had_eol_before = had_eol || saw_eol_since_last_token;
+    saw_eol_since_last_token = false;
+  }
+  return err;
+}
+
 int scanner_init(FILE *source) {
   if (source == NULL) {
     return ERR_INTERNAL;
@@ -705,6 +726,7 @@ int scanner_init(FILE *source) {
   at_line_start = true;
   paren_depth = 0;
   eof_dedents_done = false;
+  saw_eol_since_last_token = false;
   return buf_init();
 }
 

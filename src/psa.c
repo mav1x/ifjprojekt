@@ -33,31 +33,32 @@ typedef enum {
 
 // Precedencni tabulka [vrchol zasobniku][vstupni token]
 // (Cast vytvorena za pomoci AI)
-static const PrecAction prec_table[8][8] = {
-    //               */         +-         <>         ==!=       ( ) i $
-    /* * /      */ {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_SHIFT,
-                    ACT_REDUCE, ACT_SHIFT, ACT_REDUCE},
-    /* + -      */
-    {ACT_SHIFT, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
-     ACT_SHIFT, ACT_REDUCE},
-    /* < <= > >=*/
-    {ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
-     ACT_SHIFT, ACT_REDUCE},
-    /* == !=    */
-    {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_SHIFT, ACT_REDUCE, ACT_SHIFT,
-     ACT_REDUCE},
-    /* (        */
-    {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_EQUAL,
-     ACT_SHIFT, ACT_ERR},
-    /* )        */
-    {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
-     ACT_ERR, ACT_REDUCE},
-    /* i        */
-    {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
-     ACT_ERR, ACT_REDUCE},
-    /* $        */
-    {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_OK, ACT_SHIFT,
-     ACT_OK}};
+static const PrecAction prec_table[8][8] =
+    {
+        //               */         +-         <>         ==!=       ( ) i $
+        /* * /      */ {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE,
+                        ACT_SHIFT, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE},
+        /* + -      */
+        {ACT_SHIFT, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
+         ACT_SHIFT, ACT_REDUCE},
+        /* < <= > >=*/
+        {ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
+         ACT_SHIFT, ACT_REDUCE},
+        /* == !=    */
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_SHIFT, ACT_REDUCE,
+         ACT_SHIFT, ACT_REDUCE},
+        /* (        */
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_EQUAL,
+         ACT_SHIFT, ACT_ERR},
+        /* )        */
+        {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
+         ACT_ERR, ACT_REDUCE},
+        /* i        */
+        {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
+         ACT_ERR, ACT_REDUCE},
+        /* $        */
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_OK,
+         ACT_SHIFT, ACT_OK}};
 
 typedef struct {
   bool is_expr;      // true = neterminal E, false = terminal
@@ -245,7 +246,7 @@ static int parse_call_args(Token *curr, ExprNode ***out_args,
       if (err != ERR_OK) {
         goto cleanup_err;
       }
-      bool had_eol_after_comma = false;
+      bool had_eol_after_comma = curr->had_eol_before;
       while (curr->type == TOKEN_EOL) {
         had_eol_after_comma = true;
         err = get_next_token(curr);

@@ -1,8 +1,8 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
- * Poznamka: Nazvy promennych, komentare a opravy chyb (bugfixing) byly
- * vytvoreny s asistenci AI (Gemini).
+ * Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
+ * byly vytvoreny s asistenci AI (Gemini).
  */
 
 #ifndef SCANNER_H
@@ -13,18 +13,6 @@
 #include <stdio.h>
 
 typedef enum {
-  // Struktura a konce
-  TOKEN_EOF,
-  TOKEN_EOL,
-  TOKEN_INDENT,
-  TOKEN_DEDENT,
-
-  // Identifikatory a literaly
-  TOKEN_ID,
-  TOKEN_INT,
-  TOKEN_DOUBLE,
-  TOKEN_STRING,
-
   // Klicova slova
   TOKEN_KW_DEF,
   TOKEN_KW_DO,
@@ -41,8 +29,11 @@ typedef enum {
   TOKEN_KW_VAR,
   TOKEN_KW_WHILE,
 
-  // Anotace
-  TOKEN_AT_MAIN,
+  // Identifikatory a literaly
+  TOKEN_ID,
+  TOKEN_INT,
+  TOKEN_DOUBLE,
+  TOKEN_STRING,
 
   // Operatory a oddelovace
   TOKEN_PLUS,      // +
@@ -61,7 +52,14 @@ typedef enum {
   TOKEN_COLON,     // :
   TOKEN_COMMA,     // ,
   TOKEN_SEMICOLON, // ;
-  TOKEN_DOT        // .
+  TOKEN_DOT,       // .
+  TOKEN_AT_MAIN,   // @main
+
+  // Odsazeni a konec radku / souboru
+  TOKEN_EOL,
+  TOKEN_INDENT,
+  TOKEN_DEDENT,
+  TOKEN_EOF
 } TokenType;
 
 typedef union {
@@ -74,13 +72,12 @@ typedef struct {
   TokenType type;
   TokenValue value;
   int line;
+  bool had_eol_before; // true, pokud pred timto tokenem byl konec radku (i
+                       // uvnitr zavorek)
 } Token;
 
-// Sprava skeneru
 int scanner_init(FILE *source);
 void scanner_free(void);
-
-// Cteni a uvolneni tokenu
 int get_next_token(Token *token);
 void token_free(Token *token);
 
