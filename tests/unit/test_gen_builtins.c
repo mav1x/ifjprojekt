@@ -1,6 +1,7 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Ondrej Lukes (xlogin00)
+ * Poznamka: Testy byly generovane pomoci AI.
  */
 
 #include "builtins.h"
@@ -84,13 +85,13 @@ static void build_print(void) {
   print_str("ahoj\n");
   print_op("float@0x1.8p+0", TYPE_DOUBLE);
   print_op("nil@nil", TYPE_UNIT);
-  print_op("nil@nil", TYPE_ANY);
-  print_op("int@7", TYPE_ANY);
-  print_op("float@0x1.8p+0", TYPE_ANY);
+  print_op("nil@nil", TYPE_UNKNOWN);
+  print_op("int@7", TYPE_UNKNOWN);
+  print_op("float@0x1.8p+0", TYPE_UNKNOWN);
   print_str("x y#\\");
   call1(BUILTIN_PRINT, "GF@r", "int@1", TYPE_INT); // vysledek je ()
   print_op("GF@r", TYPE_UNIT);
-  print_op("GF@r", TYPE_ANY);
+  print_op("GF@r", TYPE_UNKNOWN);
 }
 
 static void build_read(void) {
@@ -135,18 +136,18 @@ static void build_to_str(void) {
   print_op("GF@s", TYPE_STRING);
   sep();
   emit("MOVE GF@i int@7");
-  call1(BUILTIN_TO_STR, "GF@s", "GF@i", TYPE_ANY);
+  call1(BUILTIN_TO_STR, "GF@s", "GF@i", TYPE_UNKNOWN);
   print_op("GF@s", TYPE_STRING);
   sep();
   emit("MOVE GF@r %s", quarter ? quarter : "nil@nil");
-  call1(BUILTIN_TO_STR, "GF@s", "GF@r", TYPE_ANY);
+  call1(BUILTIN_TO_STR, "GF@s", "GF@r", TYPE_UNKNOWN);
   print_op("GF@s", TYPE_STRING);
   sep();
-  call1(BUILTIN_TO_STR, "GF@s", "nil@nil", TYPE_ANY);
+  call1(BUILTIN_TO_STR, "GF@s", "nil@nil", TYPE_UNKNOWN);
   print_op("GF@s", TYPE_STRING);
   sep();
   emit("MOVE GF@s int@3"); // cil je zaroven argument
-  call1(BUILTIN_TO_STR, "GF@s", "GF@s", TYPE_ANY);
+  call1(BUILTIN_TO_STR, "GF@s", "GF@s", TYPE_UNKNOWN);
   print_op("GF@s", TYPE_STRING);
   free(two);
   free(quarter);
@@ -166,11 +167,11 @@ static void build_to_int(void) {
   print_op("GF@r", TYPE_INT);
   sep();
   emit("MOVE GF@i int@6");
-  call1(BUILTIN_TO_INT, "GF@r", "GF@i", TYPE_ANY);
+  call1(BUILTIN_TO_INT, "GF@r", "GF@i", TYPE_UNKNOWN);
   print_op("GF@r", TYPE_INT);
   sep();
   emit("MOVE GF@r %s", half ? half : "nil@nil");
-  call1(BUILTIN_TO_INT, "GF@r", "GF@r", TYPE_ANY);
+  call1(BUILTIN_TO_INT, "GF@r", "GF@r", TYPE_UNKNOWN);
   print_op("GF@r", TYPE_INT);
   free(pos);
   free(neg);
@@ -279,7 +280,7 @@ static void build_loop(void) {
   emit("LABEL $$t_loop");
   emit("JUMPIFEQ $$t_end GF@i int@3");
   call2(BUILTIN_ORD, "GF@r", "string@abc", "GF@i");
-  call1(BUILTIN_TO_STR, "GF@s", "GF@r", TYPE_ANY);
+  call1(BUILTIN_TO_STR, "GF@s", "GF@r", TYPE_UNKNOWN);
   print_op("GF@s", TYPE_STRING);
   call3(BUILTIN_SUB_STR, "GF@s", "string@abc", "GF@i", "int@3");
   print_op("GF@s", TYPE_STRING);
@@ -292,7 +293,7 @@ static void build_loop(void) {
 static void build_discard(void) {
   call1(BUILTIN_STR_LENGTH, NULL, "string@abc", TYPE_STRING);
   call2(BUILTIN_ORD, NULL, "string@abc", "int@1");
-  call1(BUILTIN_TO_STR, NULL, "int@1", TYPE_ANY);
+  call1(BUILTIN_TO_STR, NULL, "int@1", TYPE_UNKNOWN);
   call1(BUILTIN_TO_INT, NULL, "float@0x1p+0", TYPE_DOUBLE);
   call3(BUILTIN_SUB_STR, NULL, "string@abc", "int@0", "int@1");
   call1(BUILTIN_CHR, NULL, "int@65", TYPE_INT);

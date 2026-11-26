@@ -1,6 +1,7 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Ondrej Lukes (xlogin00)
+ * Poznamka: Testy byly generovane pomoci AI.
  */
 
 #include "emit.h"
@@ -29,10 +30,12 @@ static void check(const char *what, int cond) {
 #define STR(v) (&(ExprNode){.type = EXPR_STRING, .value.str_val = (char *)(v)})
 #define UNIT() (&(ExprNode){.type = EXPR_UNIT})
 #define ID(v) (&(ExprNode){.type = EXPR_ID, .value.str_val = (char *)(v)})
+#define SUB(l, r) (&(ExprNode){.type = EXPR_SUB, .left = (l), .right = (r)})
+#define NEG(v) SUB(INT(0), v) // Unarni minus z PSA
 #define ARGS(...) (ExprNode *[]){__VA_ARGS__}
 #define NARGS(...) (sizeof(ARGS(__VA_ARGS__)) / sizeof(ExprNode *))
 
-// Promenne testovacich programu; TYPE_ANY = typ neznamy
+// Promenne testovacich programu; TYPE_UNKNOWN = typ neznamy
 typedef struct {
   const char *name;
   const char *op;
@@ -41,8 +44,8 @@ typedef struct {
 
 static const Var vars[] = {
     {"n", "GF@n", TYPE_INT},    {"s", "GF@s", TYPE_STRING},
-    {"r", "GF@r", TYPE_ANY},    {"d", "GF@d", TYPE_ANY},
-    {"u", "GF@u", TYPE_ANY},
+    {"r", "GF@r", TYPE_UNKNOWN},    {"d", "GF@d", TYPE_UNKNOWN},
+    {"u", "GF@u", TYPE_UNKNOWN},
 };
 
 #define VAR_COUNT (sizeof(vars) / sizeof(vars[0]))
@@ -108,6 +111,14 @@ static void build_literals(void) {
   sep();
   CALL("GF@r", "toInt", INT(5)); // Int -> Double
   CALL(NULL, "print", ID("r"));
+  sep();
+  CALL("GF@r", "ord", STR("abc"), NEG(INT(1)));
+  CALL(NULL, "print", ID("r"));
+  sep();
+  CALL("GF@r", "toInt", NEG(DBL(2.5)));
+  CALL(NULL, "print", ID("r"));
+  sep();
+  CALL(NULL, "print", NEG(INT(7)));
 }
 
 static void build_vars(void) {
@@ -154,7 +165,8 @@ typedef struct {
 } Scenario;
 
 static const Scenario scenarios[] = {
-    {"node_literals", build_literals, NULL, "42ahoj\n()2.50|3|ho|98|A|3|5", 0},
+    {"node_literals", build_literals, NULL,
+     "42ahoj\n()2.50|3|ho|98|A|3|5|-1|-2|-7", 0},
     {"node_vars", build_vars, NULL, "7|1.25|()|()|3|99", 0},
     {"node_read", build_read, "5\nahoj\n", "5ahoj\n|", 0},
     {"node_sub_str_error", build_sub_str_error, NULL, "", 40},
@@ -234,6 +246,11 @@ static void test_errors(void) {
   ExprNode inner = {.type = EXPR_CALL, .value.str_val = "readInt"};
   check("vyraz jako argument", TRY(NULL, "print", &add) == ERR_SYNTAX);
   check("vnorene volani", TRY(NULL, "print", &inner) == ERR_SYNTAX);
+  check("odcitani neni term", TRY(NULL, "print", SUB(INT(1), INT(2))) ==
+                                  ERR_SYNTAX);
+  check("0 - promenna neni term", TRY(NULL, "print", SUB(INT(0), ID("n"))) ==
+                                      ERR_SYNTAX);
+  check("chr(-1.5)", TRY(NULL, "chr", NEG(DBL(1.5))) == ERR_SEM_PARAM);
 
   check("uzel NULL", gen_builtin_node(NULL, resolve, NULL, NULL) ==
                          ERR_INTERNAL);

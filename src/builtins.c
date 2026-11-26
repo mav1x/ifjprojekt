@@ -9,11 +9,11 @@
 
 // Tabulka signatur, indexovana hodnotou BuiltinId
 static const BuiltinInfo builtin_table[BUILTIN_COUNT] = {
-    {BUILTIN_PRINT, "print", TYPE_UNIT, 1, {TYPE_ANY}},
+    {BUILTIN_PRINT, "print", TYPE_UNIT, 1, {TYPE_UNKNOWN}},
     {BUILTIN_READ_LINE, "readLine", TYPE_STRING, 0, {0}},
     {BUILTIN_READ_INT, "readInt", TYPE_INT, 0, {0}},
     {BUILTIN_READ_DOUBLE, "readDouble", TYPE_DOUBLE, 0, {0}},
-    {BUILTIN_TO_STR, "toStr", TYPE_STRING, 1, {TYPE_ANY}},
+    {BUILTIN_TO_STR, "toStr", TYPE_STRING, 1, {TYPE_UNKNOWN}},
     {BUILTIN_TO_INT, "toInt", TYPE_INT, 1, {TYPE_DOUBLE}},
     {BUILTIN_STR_LENGTH, "strLength", TYPE_INT, 1, {TYPE_STRING}},
     {BUILTIN_SUB_STR,
@@ -46,7 +46,7 @@ const BuiltinInfo *builtin_get(BuiltinId id) {
 
 // Any prijme cokoliv; jedina implicitni konverze IFJ26 je Int -> Double
 bool builtin_param_accepts(DataType param, DataType arg) {
-  return param == TYPE_ANY || param == arg ||
+  return param == TYPE_UNKNOWN || param == arg ||
          (param == TYPE_DOUBLE && arg == TYPE_INT);
 }
 

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Projekt: Implementace prekladace imperativniho jazyka IFJ26
 # Autor: Ondrej Lukes (xlogin00)
+# Poznamka: Testy byly generovane pomoci AI.
 
 # Pouziti: IC26INT=/cesta/k/ic26int sh tests/run_code_tests.sh [adresar]
 IC26INT=${IC26INT:-ic26int}

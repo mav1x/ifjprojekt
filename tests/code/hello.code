@@ -1,4 +1,5 @@
 .IFJcode26
+# Poznamka: Testy byly generovane pomoci AI.
 # Kontrola testovaciho skriptu: vystup retezce s escape sekvencemi
 WRITE string@Ahoj\032svete\035\092\010
 DEFVAR GF@x

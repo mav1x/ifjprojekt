@@ -13,7 +13,7 @@
 // Argument volani vestavene funkce
 typedef struct {
   const char *op; // Operand IFJcode26 (napr. "LF@x", "int@5")
-  DataType type;  // Staticky typ; TYPE_ANY = neznamy, rozhodne se za behu
+  DataType type;  // Staticky typ; TYPE_UNKNOWN = neznamy, rozhodne se za behu
 } BuiltinArg;
 
 // Vynuluje stav generatoru; volat po emit_init() pred prvnim volanim

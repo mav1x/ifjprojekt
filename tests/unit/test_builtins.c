@@ -1,6 +1,7 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Ondrej Lukes (xlogin00)
+ * Poznamka: Testy byly generovane pomoci AI.
  */
 
 #include "builtins.h"
@@ -41,7 +42,7 @@ static void check_sig(const char *name, BuiltinId id, DataType ret,
 }
 
 static void test_signatures(void) {
-  const DataType any[] = {TYPE_ANY};
+  const DataType any[] = {TYPE_UNKNOWN};
   const DataType dbl[] = {TYPE_DOUBLE};
   const DataType str[] = {TYPE_STRING};
   const DataType integer[] = {TYPE_INT};
