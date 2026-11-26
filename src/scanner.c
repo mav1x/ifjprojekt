@@ -1,8 +1,8 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
- * Poznamka: Casti kodu, nazvy promennych a komentare byly vytvoreny s asistenci
- * AI (Gemini).
+ * Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
+ * byly vytvoreny s asistenci AI (Gemini).
  */
 
 #include "scanner.h"

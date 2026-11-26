@@ -1,8 +1,8 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
- * Poznamka: Casti kodu, nazvy promennych a komentare byly vytvoreny s asistenci
- * AI (Gemini).
+ * Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
+ * byly vytvoreny s asistenci AI (Gemini).
  */
 
 #include "psa.h"
@@ -57,7 +57,7 @@ static const PrecAction prec_table[8][8] =
         {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
          ACT_ERR, ACT_REDUCE},
         /* $        */
-        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_ERR,
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_OK,
          ACT_SHIFT, ACT_OK}};
 
 typedef struct {
@@ -76,7 +76,7 @@ typedef struct {
 static bool is_builtin_func(const char *name) {
   static const char *const builtins[] = {
       "print", "readLine",  "readInt", "readDouble", "toStr",
-      "toInt", "strLength", "substr",  "ord",        "chr"};
+      "toInt", "strLength", "subStr",  "ord",        "chr"};
   for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
     if (strcmp(name, builtins[i]) == 0) {
       return true;
