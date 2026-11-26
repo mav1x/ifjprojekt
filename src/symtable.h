@@ -4,6 +4,9 @@
  *
  * Projekt: IFJ26
  * Autor: Jakub Čížek (xcizekj00)
+ * Poznámka: Nástroj generativní AI (Google Gemini) byl využit pro pomoc při
+ *           generování dokumentačních komentářů, návrhu jednotkových testů a
+ *           konzultaci okrajových případů.
  */
 
 #ifndef SYMTABLE_H

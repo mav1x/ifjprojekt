@@ -1,9 +1,11 @@
 /**
  * @file semantic.c
  * @brief Implementace sémantického analyzátoru pro překladač jazyka IFJ26.
- *
  * Projekt: IFJ26
  * Autor: Jakub Čížek (xcizekj00)
+ * Poznámka: Nástroj generativní AI (Google Gemini) byl využit pro pomoc při
+ *           generování dokumentačních komentářů, návrhu jednotkových testů a
+ *           konzultaci okrajových případů.
  */
 
 #include "semantic.h"
