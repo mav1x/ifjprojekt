@@ -1,6 +1,7 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
+ * Poznamka: Nazvy promennych a komentare byly vytvoreny s asistenci AI.
  */
 
 #ifndef PSA_H
