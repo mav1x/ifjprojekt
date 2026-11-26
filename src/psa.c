@@ -2,7 +2,7 @@
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
  * Poznamka: Casti kodu, nazvy promennych a komentare byly vytvoreny s asistenci
- * AI.
+ * AI (Gemini).
  */
 
 #include "psa.h"
@@ -32,7 +32,7 @@ typedef enum {
 } PrecAction;
 
 // Precedencni tabulka [vrchol zasobniku][vstupni token]
-// (Cast vytvorena s asistenci AI)
+// (Cast vytvorena za pomoci AI)
 static const PrecAction prec_table[8][8] =
     {
         //               */         +-         <>         ==!=       ( ) i $
@@ -75,9 +75,8 @@ typedef struct {
 
 static bool is_builtin_func(const char *name) {
   static const char *const builtins[] = {
-      "readInt", "readDouble", "readString", "print",
-      "length",  "substring",  "strcmp",     "ord",
-      "chr",     "int2double", "double2int"};
+      "print", "readLine",  "readInt", "readDouble", "toStr",
+      "toInt", "strLength", "substr",  "ord",        "chr"};
   for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
     if (strcmp(name, builtins[i]) == 0) {
       return true;
@@ -135,7 +134,7 @@ static ExprNode *expr_node_create(ExprNodeType type, int line) {
 }
 
 // Rekurzivni uvolneni stromu vyrazu vcetne argumentu volani funkci
-// (Cast vytvorena s asistenci AI)
+// (Cast vytvorena za pomoci AI)
 void expr_tree_free(ExprNode *root) {
   if (root == NULL) {
     return;
@@ -235,10 +234,31 @@ static int parse_call_args(Token *curr, ExprNode ***out_args,
     }
     args[count++] = arg_node;
 
+    while (curr->type == TOKEN_EOL) {
+      err = get_next_token(curr);
+      if (err != ERR_OK) {
+        goto cleanup_err;
+      }
+    }
+
     if (curr->type == TOKEN_COMMA) {
       err = get_next_token(curr);
       if (err != ERR_OK) {
         goto cleanup_err;
+      }
+      while (curr->type == TOKEN_EOL) {
+        err = get_next_token(curr);
+        if (err != ERR_OK) {
+          goto cleanup_err;
+        }
+      }
+      // Povolena koncova carka pred novym radkem a ')'
+      if (curr->type == TOKEN_RPAREN) {
+        err = get_next_token(curr);
+        if (err != ERR_OK) {
+          goto cleanup_err;
+        }
+        break;
       }
     } else if (curr->type == TOKEN_RPAREN) {
       err = get_next_token(curr);
@@ -264,10 +284,61 @@ cleanup_err:
   return err;
 }
 
-// Nacte jeden operand (literal, promenna nebo volani funkce)
+// Nacte jeden operand (literal, promenna, volani funkce nebo unarni minus)
 static int parse_operand(Token *curr, ExprNode **out_node) {
   int line = curr->line;
   int err = ERR_OK;
+
+  // Unarni minus (reprezentovano jako 0 - operand)
+  if (curr->type == TOKEN_MINUS) {
+    err = get_next_token(curr);
+    if (err != ERR_OK) {
+      return err;
+    }
+    ExprNode *rhs = NULL;
+    if (curr->type == TOKEN_LPAREN) {
+      err = get_next_token(curr);
+      if (err != ERR_OK) {
+        return err;
+      }
+      err = psa_parse_expr(curr, &rhs);
+      if (err != ERR_OK) {
+        return err;
+      }
+      if (curr->type != TOKEN_RPAREN) {
+        expr_tree_free(rhs);
+        return ERR_SYNTAX;
+      }
+      err = get_next_token(curr);
+      if (err != ERR_OK) {
+        expr_tree_free(rhs);
+        return err;
+      }
+    } else {
+      err = parse_operand(curr, &rhs);
+      if (err != ERR_OK) {
+        return err;
+      }
+    }
+
+    ExprNode *zero = expr_node_create(EXPR_INT, line);
+    if (zero == NULL) {
+      expr_tree_free(rhs);
+      return ERR_INTERNAL;
+    }
+    zero->value.int_val = 0;
+
+    ExprNode *sub = expr_node_create(EXPR_SUB, line);
+    if (sub == NULL) {
+      expr_tree_free(zero);
+      expr_tree_free(rhs);
+      return ERR_INTERNAL;
+    }
+    sub->left = zero;
+    sub->right = rhs;
+    *out_node = sub;
+    return ERR_OK;
+  }
 
   if (curr->type == TOKEN_INT) {
     ExprNode *node = expr_node_create(EXPR_INT, line);
@@ -346,7 +417,7 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
 }
 
 // Hlavni smycka precedencni syntakticke analyzy a redukce rukojeti
-// (Cast vytvorena s asistenci AI)
+// (Cast vytvorena za pomoci AI)
 int psa_parse_expr(Token *current_token, ExprNode **out_root) {
   if (current_token == NULL || out_root == NULL) {
     return ERR_INTERNAL;
@@ -363,6 +434,12 @@ int psa_parse_expr(Token *current_token, ExprNode **out_root) {
     int top_term_idx = psa_top_terminal_idx(&stack);
     PrecIndex stack_prec = stack.items[top_term_idx].prec;
     PrecIndex input_prec = token_to_prec(current_token->type);
+
+    bool is_unary_minus =
+        (current_token->type == TOKEN_MINUS && top_term_idx == stack.top);
+    if (is_unary_minus) {
+      input_prec = PREC_ID;
+    }
 
     PrecAction action = prec_table[stack_prec][input_prec];
 

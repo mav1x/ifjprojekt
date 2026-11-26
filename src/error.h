@@ -1,7 +1,7 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
- * Nazvy konstant a komentare byly vytvoreny s asistenci AI.
+ * Nazvy konstant a komentare byly vytvoreny s asistenci AI (Gemini).
  */
 
 #ifndef ERROR_H

@@ -2,7 +2,7 @@
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
  * Poznamka: Casti kodu, nazvy promennych a komentare byly vytvoreny s asistenci
- * AI.
+ * AI (Gemini).
  */
 
 #include "scanner.h"
@@ -247,7 +247,7 @@ typedef enum {
 } NumState;
 
 // Stavovy automat pro cteni celych a desetinnych cisel
-// (Cast vytvorena s asistenci AI)
+// (Cast vytvorena za pomoci AI)
 static int scan_number(int c, Token *token) {
   buf_clear();
   bool is_double = false;
@@ -367,7 +367,7 @@ static int scan_number(int c, Token *token) {
 }
 
 // Preskoci vnoreny blokovy komentar /* ... */
-// (Cast vytvorena s asistenci AI)
+// (Cast vytvorena za pomoci AI)
 static int skip_block_comment(bool *had_newline) {
   int depth = 1;
   *had_newline = false;
@@ -413,7 +413,7 @@ int get_next_token(Token *token) {
     }
 
     // Zpracovani odsazeni na zacatku radku a generovani INDENT/DEDENT
-    // (Cast vytvorena s asistenci AI)
+    // (Cast vytvorena za pomoci AI)
     if (at_line_start) {
       int spaces = 0;
       int c;
