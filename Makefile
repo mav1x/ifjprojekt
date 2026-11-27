@@ -41,6 +41,8 @@ TEST_DEPS_gen_builtin_node := gen_term gen_builtins emit builtins
 TEST_DEPS_gen_expr := gen_builtin_node gen_term gen_builtins emit builtins
 TEST_DEPS_gen_stmt := gen_expr $(TEST_DEPS_gen_expr)
 TEST_DEPS_gen_func := gen_stmt $(TEST_DEPS_gen_stmt)
+TEST_DEPS_optimizer := ir
+TEST_DEPS_ir_gen := ir_gen_stmt ir optimizer psa scanner builtins
 
 .SECONDEXPANSION:
 $(OBJ_DIR)/tests/test_%: $(UNIT_DIR)/test_%.c $(OBJ_DIR)/%.o \

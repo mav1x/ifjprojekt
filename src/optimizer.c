@@ -55,7 +55,9 @@ static bool a1_is_value(IrOp op) {
 }
 
 static bool a2_is_value(IrOp op) {
-  return op != IR_CALL && op != IR_CALL_BUILTIN && op != IR_NOP;
+  // [AI] Claude (Anthropic): PARAM nese v a2 typ argumentu (DataType)
+  return op != IR_CALL && op != IR_CALL_BUILTIN && op != IR_NOP &&
+         op != IR_PARAM;
 }
 
 static void make_nop(IrInstr *in) {
@@ -397,8 +399,14 @@ static int pass_dead(IrProgram *prog, bool *changed) {
         info[in->res.val.i].uses != 0) {
       continue;
     }
-    if (is_pure(in->op)) {
+    // [AI] Doplneno AI nastrojem Claude
+    bool may_trap = (in->op == IR_IDIV || in->op == IR_DIV) &&
+                    !((in->a2.kind == IR_OPD_INT && in->a2.val.i != 0) ||
+                      (in->a2.kind == IR_OPD_DOUBLE && in->a2.val.d != 0.0));
+    if (is_pure(in->op) && !may_trap) {
       make_nop(in);
+    } else if (is_pure(in->op)) {
+      continue; // Vysledek se nepouzije, ale deleni se provest musi
     } else {
       in->res = ir_none(); // Volani zustava, vysledek se zahodi
     }

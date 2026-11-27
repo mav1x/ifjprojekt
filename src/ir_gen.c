@@ -44,35 +44,66 @@ static DataType unify_numeric(IrGen *g, IrOperand *l, DataType lt,
   return lt;
 }
 
+// [AI] Upraveno AI nastrojem Claude
+int ir_gen_convert(IrGen *g, IrOperand *op, DataType *type, DataType want) {
+  if (want == TYPE_UNKNOWN || *type == TYPE_UNKNOWN || *type == want) {
+    return ERR_OK;
+  }
+  if (want == TYPE_DOUBLE && *type == TYPE_INT) {
+    *op = to_double(g, *op);
+    *type = TYPE_DOUBLE;
+    return g->prog->error;
+  }
+  return ERR_SEM_TYPE;
+}
+
 static int gen_call(IrGen *g, const ExprNode *e, IrOperand *out,
                     DataType *out_type) {
   if (e->arg_count > IR_GEN_MAX_ARGS) {
     return ERR_INTERNAL;
   }
+  const BuiltinInfo *info = builtin_find(e->value.str_val);
+  IrSym sym = {ir_none(), TYPE_UNKNOWN, NULL, 0};
+  if (info == NULL) {
+    int err = g->resolve(g->ctx, e, &sym);
+    if (err != ERR_OK) {
+      return err;
+    }
+    if (sym.params != NULL && sym.param_count != e->arg_count) {
+      return ERR_SEM_PARAM;
+    }
+  }
+
   IrOperand args[IR_GEN_MAX_ARGS];
+  DataType types[IR_GEN_MAX_ARGS];
   for (size_t i = 0; i < e->arg_count; i++) {
-    DataType at;
-    int err = ir_gen_expr(g, e->args[i], &args[i], &at);
+    int err = ir_gen_expr(g, e->args[i], &args[i], &types[i]);
+    if (err == ERR_OK && sym.params != NULL) {
+      err = ir_gen_convert(g, &args[i], &types[i], sym.params[i]);
+      if (err == ERR_SEM_TYPE) {
+        err = ERR_SEM_PARAM;
+      }
+    }
     if (err != ERR_OK) {
       return err;
     }
   }
+  if (info != NULL &&
+      builtin_check_args(info, types, e->arg_count) != ERR_OK) {
+    return ERR_SEM_PARAM;
+  }
   for (size_t i = 0; i < e->arg_count; i++) {
-    ir_emit(g->prog, IR_PARAM, ir_none(), args[i], ir_none());
+    ir_emit(g->prog, IR_PARAM, ir_none(), args[i], ir_int(types[i]));
   }
 
   IrOperand res = ir_new_temp(g->prog);
   IrOperand argc = ir_int((int64_t)e->arg_count);
-  if (e->is_builtin) {
-    const BuiltinInfo *info = builtin_find(e->value.str_val);
-    if (info == NULL) {
-      return ERR_SEM_DEF;
-    }
+  if (info != NULL) {
     ir_emit(g->prog, IR_CALL_BUILTIN, res, ir_int(info->id), argc);
     *out_type = info->ret_type;
   } else {
     ir_emit(g->prog, IR_CALL, res, ir_func(e->value.str_val), argc);
-    *out_type = g->type_of(e, g->ctx);
+    *out_type = sym.type;
   }
   *out = res;
   return g->prog->error;
@@ -170,10 +201,15 @@ int ir_gen_expr(IrGen *g, const ExprNode *e, IrOperand *out,
     *out = ir_nil();
     *out_type = TYPE_UNIT;
     return ERR_OK;
-  case EXPR_ID:
-    *out = ir_var(e->value.str_val);
-    *out_type = g->type_of(e, g->ctx);
-    return ERR_OK;
+  case EXPR_ID: {
+    IrSym sym;
+    int err = g->resolve(g->ctx, e, &sym);
+    if (err == ERR_OK) {
+      *out = sym.op;
+      *out_type = sym.type;
+    }
+    return err;
+  }
   case EXPR_CALL:
     return gen_call(g, e, out, out_type);
   default:
