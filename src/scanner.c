@@ -1,6 +1,8 @@
 /**
- * Projekt: Implementace prekladace imperativniho jazyka IFJ26
- * Autor: Lucas Neuman (xneumal00)
+- Projekt: Implementace prekladace imperativniho jazyka IFJ26
+- Autor: Lucas Neuman (xneumal00)
+* Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing) byly
+ * vytvoreny s asistenci AI (Gemini).
  */
 
 #include "scanner.h"
@@ -11,18 +13,18 @@
 #include <string.h>
 
 #define INITIAL_BUF_CAP 64
+#define MAX_INDENT_DEPTH 256
 
 typedef struct {
-  char *data; // Ukazatel na pole znaku
-  size_t len; // Aktualni pocet ulozenych znaku (bez '\0')
-  size_t cap; // Aktualni alokovana kapacita v bytech
+  char *data;
+  size_t len;
+  size_t cap;
 } DynBuffer;
 
 static FILE *src_file = NULL;
 static DynBuffer lex_buf = {NULL, 0, 0};
 static int current_line = 1;
 
-// Inicializace dynamickeho bufferu
 static int buf_init(void) {
   lex_buf.data = (char *)malloc(INITIAL_BUF_CAP);
   if (lex_buf.data == NULL) {
@@ -34,7 +36,6 @@ static int buf_init(void) {
   return ERR_OK;
 }
 
-// Vycisteni bufferu pred ctenim noveho tokenu
 static void buf_clear(void) {
   lex_buf.len = 0;
   if (lex_buf.data != NULL) {
@@ -66,7 +67,6 @@ static char *buf_to_string(void) {
   return copy;
 }
 
-// Uvolneni bufferu pri ukonceni skeneru
 static void buf_free(void) {
   free(lex_buf.data);
   lex_buf.data = NULL;
@@ -74,17 +74,22 @@ static void buf_free(void) {
   lex_buf.cap = 0;
 }
 
-#define MAX_INDENT_DEPTH 256
-
 // Stavove promenne pro odsazeni a zavorky
-static int indent_stack[MAX_INDENT_DEPTH]; // Urovne odsazeni
-static int indent_top = 0;                 // Vrchol zasobniku
-static int pending_dedents = 0;            // Cekajici DEDENT tokeny
-static bool at_line_start = true;          // Zacatek radku
-static int paren_depth = 0;                // Zanoreni zavorek
-static bool eof_dedents_done = false;      // Uzavreni bloku na EOF
+static int indent_stack[MAX_INDENT_DEPTH];
+static int indent_top = 0;
+static int pending_dedents = 0;
+static bool at_line_start = true;
+static int paren_depth = 0;
+static bool eof_dedents_done = false;
+static bool saw_eol_since_last_token = false;
+static bool has_unget_token = false;
+static Token unget_tok;
 
-// Precte dalsi znak ze vstupu a aktualizuje cislo radku
+void scanner_unget_token(Token token) {
+  unget_tok = token;
+  has_unget_token = true;
+}
+
 static int read_char(void) {
   int c = fgetc(src_file);
   if (c == '\n') {
@@ -128,7 +133,7 @@ static TokenType check_keyword(const char *str) {
   return TOKEN_ID;
 }
 
-// Zpracovani jednoho radkoveho retezce "..."
+// Jednoradkovy retezec "..."
 static int read_string(Token *token) {
   buf_clear();
   while (true) {
@@ -178,7 +183,7 @@ static int read_string(Token *token) {
   }
 }
 
-// Zpracovani viceradkoveho retezce """..."""
+// Viceradkovy retezec """..."""
 static int read_multiline_string(Token *token) {
   buf_clear();
   int quote_count = 0;
@@ -241,14 +246,16 @@ static int scan_identifier(int c, Token *token) {
 }
 
 typedef enum {
-  NUM_INT,       // Cela cast
-  NUM_DOT_START, // Uvodni tecka (.5)
-  NUM_FRAC,      // Desetinna cast
-  NUM_EXP_SIGN,  // Znamenko exponentu (e+/e-)
-  NUM_EXP_FIRST, // Prvni cislice exponentu
-  NUM_EXP        // Dalsi cislice exponentu
+  NUM_INT,
+  NUM_DOT_START,
+  NUM_FRAC,
+  NUM_EXP_SIGN,
+  NUM_EXP_FIRST,
+  NUM_EXP
 } NumState;
 
+// Stavovy automat pro cteni celych a desetinnych cisel
+// (Cast vytvorena za pomoci AI)
 static int scan_number(int c, Token *token) {
   buf_clear();
   bool is_double = false;
@@ -299,7 +306,7 @@ static int scan_number(int c, Token *token) {
         return ERR_LEX;
       }
       is_double = true;
-      state = NUM_FRAC;
+      state = NUM_DOT_START;
       if (buf_append('.') != ERR_OK)
         return ERR_INTERNAL;
 
@@ -368,6 +375,7 @@ static int scan_number(int c, Token *token) {
 }
 
 // Preskoci vnoreny blokovy komentar /* ... */
+// (Cast vytvorena za pomoci AI)
 static int skip_block_comment(bool *had_newline) {
   int depth = 1;
   *had_newline = false;
@@ -398,8 +406,7 @@ static int skip_block_comment(bool *had_newline) {
   return ERR_OK;
 }
 
-// Hlavni funkce skeneru
-int get_next_token(Token *token) {
+static int get_next_token_internal(Token *token) {
   if (token == NULL || src_file == NULL) {
     return ERR_INTERNAL;
   }
@@ -407,14 +414,14 @@ int get_next_token(Token *token) {
   while (true) {
     token->line = current_line;
 
-    // Odeslani cekajicich TOKEN_DEDENT
     if (pending_dedents > 0) {
       pending_dedents--;
       token->type = TOKEN_DEDENT;
       return ERR_OK;
     }
 
-    // Zpracovani zacatku noveho radku
+    // Zpracovani odsazeni na zacatku radku a generovani INDENT/DEDENT
+    // (Cast vytvorena za pomoci AI)
     if (at_line_start) {
       int spaces = 0;
       int c;
@@ -423,7 +430,6 @@ int get_next_token(Token *token) {
         spaces++;
       }
 
-      // Tabulator na zacatku neprazdneho radku
       if (c == '\t') {
         int after_tab = read_char();
         if (after_tab != '\n' && after_tab != '\r' && after_tab != EOF) {
@@ -432,27 +438,48 @@ int get_next_token(Token *token) {
         c = after_tab;
       }
 
-      // Prazdny radek nebo radkovy komentar - ignore
+      while (c == '/') {
+        int next = read_char();
+        if (next == '/') {
+          while ((c = read_char()) != '\n' && c != EOF)
+            ;
+          break;
+        } else if (next == '*') {
+          bool had_nl = false;
+          int err = skip_block_comment(&had_nl);
+          if (err != ERR_OK) {
+            return err;
+          }
+          if (had_nl) {
+            saw_eol_since_last_token = true;
+          }
+          while ((c = read_char()) == ' ')
+            ;
+          if (c == '\t') {
+            int after_tab = read_char();
+            if (after_tab != '\n' && after_tab != '\r' && after_tab != EOF) {
+              return ERR_LEX;
+            }
+            c = after_tab;
+          }
+        } else {
+          unread_char(next);
+          break;
+        }
+      }
+
       if (c == '\n') {
+        saw_eol_since_last_token = true;
         continue;
       }
       if (c == '\r') {
         int next = read_char();
         if (next != '\n')
           unread_char(next);
+        saw_eol_since_last_token = true;
         continue;
       }
-      if (c == '/') {
-        int next = read_char();
-        if (next == '/') {
-          while ((c = read_char()) != '\n' && c != EOF)
-            ;
-          continue;
-        }
-        unread_char(next);
-      }
 
-      // Konec souboru - uzavirani bloku
       if (c == EOF) {
         if (!eof_dedents_done && indent_top > 0) {
           eof_dedents_done = true;
@@ -492,7 +519,6 @@ int get_next_token(Token *token) {
       }
     }
 
-    // Cteni tokenu na radku
     int c = read_char();
     token->line = current_line;
 
@@ -502,6 +528,7 @@ int get_next_token(Token *token) {
 
     if (c == '\n') {
       at_line_start = true;
+      saw_eol_since_last_token = true;
       if (paren_depth == 0) {
         token->type = TOKEN_EOL;
         return ERR_OK;
@@ -584,6 +611,7 @@ int get_next_token(Token *token) {
           return err;
 
         if (had_nl) {
+          saw_eol_since_last_token = true;
           while ((c = read_char()) == ' ' || c == '\t' || c == '\r')
             ;
           if (c == '/') {
@@ -680,7 +708,24 @@ int get_next_token(Token *token) {
   }
 }
 
-// Inicializace skeneru
+int get_next_token(Token *token) {
+  if (token == NULL) {
+    return ERR_INTERNAL;
+  }
+  if (has_unget_token) {
+    *token = unget_tok;
+    has_unget_token = false;
+    return ERR_OK;
+  }
+  bool had_eol = saw_eol_since_last_token;
+  int err = get_next_token_internal(token);
+  if (err == ERR_OK) {
+    token->had_eol_before = had_eol || saw_eol_since_last_token;
+    saw_eol_since_last_token = false;
+  }
+  return err;
+}
+
 int scanner_init(FILE *source) {
   if (source == NULL) {
     return ERR_INTERNAL;
@@ -693,12 +738,15 @@ int scanner_init(FILE *source) {
   at_line_start = true;
   paren_depth = 0;
   eof_dedents_done = false;
+  saw_eol_since_last_token = false;
+  has_unget_token = false;
   return buf_init();
 }
 
 void scanner_free(void) {
   buf_free();
   src_file = NULL;
+  has_unget_token = false;
 }
 
 void token_free(Token *token) {

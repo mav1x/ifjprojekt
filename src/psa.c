@@ -1,6 +1,8 @@
 /**
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
+ * Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
+ * byly vytvoreny s asistenci AI (Gemini).
  */
 
 #include "psa.h"
@@ -10,7 +12,6 @@
 
 #define PSA_STACK_CAP 256
 
-// Sloupce a radky precedencni tabulky
 typedef enum {
   PREC_MUL_DIV = 0, // * /
   PREC_ADD_SUB = 1, // + -
@@ -22,7 +23,6 @@ typedef enum {
   PREC_DOLLAR = 7   // konec vyrazu ($)
 } PrecIndex;
 
-// Akce v precedencni tabulce
 typedef enum {
   ACT_SHIFT,  // <
   ACT_REDUCE, // >
@@ -32,38 +32,39 @@ typedef enum {
 } PrecAction;
 
 // Precedencni tabulka [vrchol zasobniku][vstupni token]
-static const PrecAction prec_table[8][8] = {
-    //                  */          +-         <>         ==!=          ( ) i $
-    /* * /      */ {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_SHIFT,
-                    ACT_REDUCE, ACT_SHIFT, ACT_REDUCE},
-    /* + -      */
-    {ACT_SHIFT, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
-     ACT_SHIFT, ACT_REDUCE},
-    /* < <= > >=*/
-    {ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
-     ACT_SHIFT, ACT_REDUCE},
-    /* == !=    */
-    {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_SHIFT, ACT_REDUCE, ACT_SHIFT,
-     ACT_REDUCE},
-    /* (        */
-    {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_EQUAL,
-     ACT_SHIFT, ACT_ERR},
-    /* )        */
-    {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
-     ACT_ERR, ACT_REDUCE},
-    /* i        */
-    {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
-     ACT_ERR, ACT_REDUCE},
-    /* $        */
-    {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_SHIFT,
-     ACT_OK}};
+// (Cast vytvorena za pomoci AI)
+static const PrecAction prec_table[8][8] =
+    {
+        //               */         +-         <>         ==!=       ( ) i $
+        /* * /      */ {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE,
+                        ACT_SHIFT, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE},
+        /* + -      */
+        {ACT_SHIFT, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
+         ACT_SHIFT, ACT_REDUCE},
+        /* < <= > >=*/
+        {ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_REDUCE, ACT_SHIFT, ACT_REDUCE,
+         ACT_SHIFT, ACT_REDUCE},
+        /* == !=    */
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_ERR, ACT_SHIFT, ACT_REDUCE,
+         ACT_SHIFT, ACT_REDUCE},
+        /* (        */
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_EQUAL,
+         ACT_SHIFT, ACT_ERR},
+        /* )        */
+        {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
+         ACT_ERR, ACT_REDUCE},
+        /* i        */
+        {ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_REDUCE, ACT_ERR, ACT_REDUCE,
+         ACT_ERR, ACT_REDUCE},
+        /* $        */
+        {ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_SHIFT, ACT_OK,
+         ACT_SHIFT, ACT_OK}};
 
-// Polozka na zasobniku PSA
 typedef struct {
-  bool is_expr;      // true = neterminal E (nese node), false = terminal
+  bool is_expr;      // true = neterminal E, false = terminal
   bool has_handle;   // Zarazka '<' pred touto polozkou
   PrecIndex prec;    // Index v tabulce (pro terminal)
-  TokenType op_type; // Konkretni token operatoru (napr. TOKEN_PLUS)
+  TokenType op_type; // Token operatoru
   ExprNode *node;    // Podstrom AST (pro neterminal E)
 } PsaStackItem;
 
@@ -71,6 +72,29 @@ typedef struct {
   PsaStackItem items[PSA_STACK_CAP];
   int top;
 } PsaStack;
+
+static bool is_builtin_func(const char *name) {
+  static const char *const builtins[] = {
+      "print", "readLine",  "readInt", "readDouble", "toStr",
+      "toInt", "strLength", "subStr",  "ord",        "chr"};
+  for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); i++) {
+    if (strcmp(name, builtins[i]) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static void psa_clear_token(Token *tok) {
+  if (tok == NULL) {
+    return;
+  }
+  if ((tok->type == TOKEN_ID || tok->type == TOKEN_STRING) &&
+      tok->value.str_val != NULL) {
+    free(tok->value.str_val);
+    tok->value.str_val = NULL;
+  }
+}
 
 static void psa_stack_init(PsaStack *st) {
   st->top = 0;
@@ -89,7 +113,7 @@ static int psa_stack_push(PsaStack *st, PsaStackItem item) {
   return ERR_OK;
 }
 
-// Najde index nejvyssiho terminalu na zasobniku (ignoruje neterminaly E)
+// Vrati index nejvyssiho terminalu na zasobniku
 static int psa_top_terminal_idx(const PsaStack *st) {
   for (int i = st->top; i >= 0; i--) {
     if (!st->items[i].is_expr) {
@@ -99,7 +123,6 @@ static int psa_top_terminal_idx(const PsaStack *st) {
   return 0;
 }
 
-// Alokuje a vynuluje novy uzel AST
 static ExprNode *expr_node_create(ExprNodeType type, int line) {
   ExprNode *node = (ExprNode *)calloc(1, sizeof(ExprNode));
   if (node == NULL) {
@@ -110,6 +133,8 @@ static ExprNode *expr_node_create(ExprNodeType type, int line) {
   return node;
 }
 
+// Rekurzivni uvolneni stromu vyrazu vcetne argumentu volani funkci
+// (Cast vytvorena za pomoci AI)
 void expr_tree_free(ExprNode *root) {
   if (root == NULL) {
     return;
@@ -130,7 +155,6 @@ void expr_tree_free(ExprNode *root) {
   free(root);
 }
 
-// Prevede typ tokenu z lexeru na index sloupce/radku v precedencni tabulce
 static PrecIndex token_to_prec(TokenType type) {
   switch (type) {
   case TOKEN_MUL:
@@ -161,21 +185,17 @@ static PrecIndex token_to_prec(TokenType type) {
   }
 }
 
-// Nacte argumenty volani funkce v zavorkach: (arg1, arg2, ...)
-// Pri vstupu *curr ukazuje na oteviraci zavorku '('.
-// Po navratu *curr ukazuje na prvni token ZA uzaviraci zavorkou ')'.
+// Nacte argumenty volani funkce (arg1, arg2, ...) a posune *curr za ')'
 static int parse_call_args(Token *curr, ExprNode ***out_args,
                            size_t *out_count) {
   *out_args = NULL;
   *out_count = 0;
 
-  // Posun za '('
   int err = get_next_token(curr);
   if (err != ERR_OK) {
     return err;
   }
 
-  // Prazdny seznam argumentu: foo()
   if (curr->type == TOKEN_RPAREN) {
     return get_next_token(curr);
   }
@@ -188,7 +208,6 @@ static int parse_call_args(Token *curr, ExprNode ***out_args,
   size_t count = 0;
 
   while (true) {
-    // Povolime pripadne zalomeni radku za '(' nebo ','
     while (curr->type == TOKEN_EOL) {
       err = get_next_token(curr);
       if (err != ERR_OK) {
@@ -215,10 +234,37 @@ static int parse_call_args(Token *curr, ExprNode ***out_args,
     }
     args[count++] = arg_node;
 
+    while (curr->type == TOKEN_EOL) {
+      err = get_next_token(curr);
+      if (err != ERR_OK) {
+        goto cleanup_err;
+      }
+    }
+
     if (curr->type == TOKEN_COMMA) {
       err = get_next_token(curr);
       if (err != ERR_OK) {
         goto cleanup_err;
+      }
+      bool had_eol_after_comma = curr->had_eol_before;
+      while (curr->type == TOKEN_EOL) {
+        had_eol_after_comma = true;
+        err = get_next_token(curr);
+        if (err != ERR_OK) {
+          goto cleanup_err;
+        }
+      }
+      // Koncova carka je povolena pouze tehdy, pokud mezi ni a ')' je EOL
+      if (curr->type == TOKEN_RPAREN) {
+        if (!had_eol_after_comma) {
+          err = ERR_SYNTAX;
+          goto cleanup_err;
+        }
+        err = get_next_token(curr);
+        if (err != ERR_OK) {
+          goto cleanup_err;
+        }
+        break;
       }
     } else if (curr->type == TOKEN_RPAREN) {
       err = get_next_token(curr);
@@ -244,13 +290,62 @@ cleanup_err:
   return err;
 }
 
-// Nacte jeden operand ze vstupu (literal, promenna, volani funkce nebo '()')
-// a posune *curr na prvni token za timto operandem.
+// Nacte jeden operand (literal, promenna, volani funkce nebo unarni minus)
 static int parse_operand(Token *curr, ExprNode **out_node) {
   int line = curr->line;
   int err = ERR_OK;
 
-  // 1. Celociselny literal
+  // Unarni minus (reprezentovano jako 0 - operand)
+  if (curr->type == TOKEN_MINUS) {
+    err = get_next_token(curr);
+    if (err != ERR_OK) {
+      return err;
+    }
+    ExprNode *rhs = NULL;
+    if (curr->type == TOKEN_LPAREN) {
+      err = get_next_token(curr);
+      if (err != ERR_OK) {
+        return err;
+      }
+      err = psa_parse_expr(curr, &rhs);
+      if (err != ERR_OK) {
+        return err;
+      }
+      if (curr->type != TOKEN_RPAREN) {
+        expr_tree_free(rhs);
+        return ERR_SYNTAX;
+      }
+      err = get_next_token(curr);
+      if (err != ERR_OK) {
+        expr_tree_free(rhs);
+        return err;
+      }
+    } else {
+      err = parse_operand(curr, &rhs);
+      if (err != ERR_OK) {
+        return err;
+      }
+    }
+
+    ExprNode *zero = expr_node_create(EXPR_INT, line);
+    if (zero == NULL) {
+      expr_tree_free(rhs);
+      return ERR_INTERNAL;
+    }
+    zero->value.int_val = 0;
+
+    ExprNode *sub = expr_node_create(EXPR_SUB, line);
+    if (sub == NULL) {
+      expr_tree_free(zero);
+      expr_tree_free(rhs);
+      return ERR_INTERNAL;
+    }
+    sub->left = zero;
+    sub->right = rhs;
+    *out_node = sub;
+    return ERR_OK;
+  }
+
   if (curr->type == TOKEN_INT) {
     ExprNode *node = expr_node_create(EXPR_INT, line);
     if (node == NULL) {
@@ -261,7 +356,6 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
     return get_next_token(curr);
   }
 
-  // 2. Desetinny literal
   if (curr->type == TOKEN_DOUBLE) {
     ExprNode *node = expr_node_create(EXPR_DOUBLE, line);
     if (node == NULL) {
@@ -272,7 +366,6 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
     return get_next_token(curr);
   }
 
-  // 3. Retezcovy literal (prebirame vlastnictvi ukazatele str_val z tokenu)
   if (curr->type == TOKEN_STRING) {
     ExprNode *node = expr_node_create(EXPR_STRING, line);
     if (node == NULL) {
@@ -286,24 +379,6 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
     return get_next_token(curr);
   }
 
-  // 4. Literal Unit '()'
-  if (curr->type == TOKEN_LPAREN) {
-    err = get_next_token(curr);
-    if (err != ERR_OK) {
-      return err;
-    }
-    if (curr->type != TOKEN_RPAREN) {
-      return ERR_SYNTAX;
-    }
-    ExprNode *node = expr_node_create(EXPR_UNIT, line);
-    if (node == NULL) {
-      return ERR_INTERNAL;
-    }
-    *out_node = node;
-    return get_next_token(curr);
-  }
-
-  // 5. Identifikator: promenna ID, volani ID(...) nebo vestavene ifj26.ID(...)
   if (curr->type == TOKEN_ID) {
     char *first_id = curr->value.str_val;
     curr->value.str_val = NULL;
@@ -314,46 +389,7 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
       return err;
     }
 
-    // 5a. Volani vestavene funkce modulu ifj26: ifj26.jmeno(...)
-    if (strcmp(first_id, "ifj26") == 0 && curr->type == TOKEN_DOT) {
-      free(first_id);
-      err = get_next_token(curr);
-      if (err != ERR_OK) {
-        return err;
-      }
-      if (curr->type != TOKEN_ID) {
-        free_token(curr);
-        return ERR_SYNTAX;
-      }
-
-      char *fn_name = curr->value.str_val;
-      curr->value.str_val = NULL;
-
-      err = get_next_token(curr);
-      if (err != ERR_OK || curr->type != TOKEN_LPAREN) {
-        free(fn_name);
-        free_token(curr);
-        return (err != ERR_OK) ? err : ERR_SYNTAX;
-      }
-
-      ExprNode *call_node = expr_node_create(EXPR_CALL, line);
-      if (call_node == NULL) {
-        free(fn_name);
-        return ERR_INTERNAL;
-      }
-      call_node->value.str_val = fn_name;
-      call_node->is_builtin = true;
-
-      err = parse_call_args(curr, &call_node->args, &call_node->arg_count);
-      if (err != ERR_OK) {
-        expr_tree_free(call_node);
-        return err;
-      }
-      *out_node = call_node;
-      return ERR_OK;
-    }
-
-    // 5b. Volani uzivatelske funkce: jmeno(...)
+    // Volani funkce jmeno(...)
     if (curr->type == TOKEN_LPAREN) {
       ExprNode *call_node = expr_node_create(EXPR_CALL, line);
       if (call_node == NULL) {
@@ -361,7 +397,7 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
         return ERR_INTERNAL;
       }
       call_node->value.str_val = first_id;
-      call_node->is_builtin = false;
+      call_node->is_builtin = is_builtin_func(first_id);
 
       err = parse_call_args(curr, &call_node->args, &call_node->arg_count);
       if (err != ERR_OK) {
@@ -372,7 +408,7 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
       return ERR_OK;
     }
 
-    // 5c. Obycejny odkaz na promennou
+    // Promenna
     ExprNode *id_node = expr_node_create(EXPR_ID, line);
     if (id_node == NULL) {
       free(first_id);
@@ -384,4 +420,260 @@ static int parse_operand(Token *curr, ExprNode **out_node) {
   }
 
   return ERR_SYNTAX;
+}
+
+// Hlavni smycka precedencni syntakticke analyzy a redukce rukojeti
+// (Cast vytvorena za pomoci AI)
+int psa_parse_expr(Token *current_token, ExprNode **out_root) {
+  if (current_token == NULL || out_root == NULL) {
+    return ERR_INTERNAL;
+  }
+  *out_root = NULL;
+
+  PsaStack stack;
+  psa_stack_init(&stack);
+
+  int err = ERR_OK;
+  bool done = false;
+
+  while (!done) {
+    int top_term_idx = psa_top_terminal_idx(&stack);
+    PrecIndex stack_prec = stack.items[top_term_idx].prec;
+    PrecIndex input_prec = token_to_prec(current_token->type);
+
+    bool is_unary_minus =
+        (current_token->type == TOKEN_MINUS && top_term_idx == stack.top &&
+         stack_prec != PREC_ID && stack_prec != PREC_RPAREN);
+    if (is_unary_minus) {
+      input_prec = PREC_ID;
+    }
+
+    PrecAction action = prec_table[stack_prec][input_prec];
+
+    switch (action) {
+    case ACT_OK:
+      if (stack.top == 1 && stack.items[1].is_expr) {
+        *out_root = stack.items[1].node;
+        done = true;
+      } else {
+        err = ERR_SYNTAX;
+        goto cleanup_stack;
+      }
+      break;
+
+    case ACT_EQUAL: {
+      PsaStackItem rparen_item = {
+          .is_expr = false,
+          .has_handle = false,
+          .prec = PREC_RPAREN,
+          .op_type = TOKEN_RPAREN,
+          .node = NULL,
+      };
+      err = psa_stack_push(&stack, rparen_item);
+      if (err != ERR_OK) {
+        goto cleanup_stack;
+      }
+      err = get_next_token(current_token);
+      if (err != ERR_OK) {
+        goto cleanup_stack;
+      }
+      break;
+    }
+
+    case ACT_SHIFT: {
+      if (top_term_idx < stack.top) {
+        stack.items[top_term_idx + 1].has_handle = true;
+      }
+
+      if (input_prec == PREC_ID) {
+        ExprNode *op_node = NULL;
+        err = parse_operand(current_token, &op_node);
+        if (err != ERR_OK) {
+          goto cleanup_stack;
+        }
+
+        PsaStackItem id_item = {
+            .is_expr = false,
+            .has_handle = (top_term_idx == stack.top),
+            .prec = PREC_ID,
+            .op_type = TOKEN_ID,
+            .node = op_node,
+        };
+        err = psa_stack_push(&stack, id_item);
+        if (err != ERR_OK) {
+          expr_tree_free(op_node);
+          goto cleanup_stack;
+        }
+      } else {
+        TokenType op = current_token->type;
+        err = get_next_token(current_token);
+        if (err != ERR_OK) {
+          goto cleanup_stack;
+        }
+
+        // Literal Unit '()'
+        if (op == TOKEN_LPAREN && current_token->type == TOKEN_RPAREN) {
+          int line = current_token->line;
+          err = get_next_token(current_token);
+          if (err != ERR_OK) {
+            goto cleanup_stack;
+          }
+          ExprNode *unit_node = expr_node_create(EXPR_UNIT, line);
+          if (unit_node == NULL) {
+            err = ERR_INTERNAL;
+            goto cleanup_stack;
+          }
+          PsaStackItem unit_item = {
+              .is_expr = false,
+              .has_handle = (top_term_idx == stack.top),
+              .prec = PREC_ID,
+              .op_type = TOKEN_ID,
+              .node = unit_node,
+          };
+          err = psa_stack_push(&stack, unit_item);
+          if (err != ERR_OK) {
+            expr_tree_free(unit_node);
+            goto cleanup_stack;
+          }
+          break;
+        }
+
+        PsaStackItem op_item = {
+            .is_expr = false,
+            .has_handle = (top_term_idx == stack.top),
+            .prec = input_prec,
+            .op_type = op,
+            .node = NULL,
+        };
+        err = psa_stack_push(&stack, op_item);
+        if (err != ERR_OK) {
+          goto cleanup_stack;
+        }
+      }
+      break;
+    }
+
+    case ACT_REDUCE: {
+      int handle_start = stack.top;
+      while (handle_start > 0 && !stack.items[handle_start].has_handle) {
+        handle_start--;
+      }
+      if (handle_start <= 0) {
+        err = ERR_SYNTAX;
+        goto cleanup_stack;
+      }
+
+      int handle_len = stack.top - handle_start + 1;
+      ExprNode *reduced_node = NULL;
+
+      if (handle_len == 1) {
+        // Pravidlo E -> i
+        PsaStackItem *item = &stack.items[handle_start];
+        if (!item->is_expr && item->prec == PREC_ID && item->node != NULL) {
+          reduced_node = item->node;
+          item->node = NULL;
+        } else {
+          err = ERR_SYNTAX;
+          goto cleanup_stack;
+        }
+      } else if (handle_len == 3) {
+        PsaStackItem *first = &stack.items[handle_start];
+        PsaStackItem *mid = &stack.items[handle_start + 1];
+        PsaStackItem *last = &stack.items[handle_start + 2];
+
+        if (!first->is_expr && first->prec == PREC_LPAREN && mid->is_expr &&
+            !last->is_expr && last->prec == PREC_RPAREN) {
+          // Pravidlo E -> ( E )
+          reduced_node = mid->node;
+          mid->node = NULL;
+        } else if (first->is_expr && !mid->is_expr && last->is_expr) {
+          // Pravidlo E -> E op E
+          ExprNodeType bin_type;
+          switch (mid->op_type) {
+          case TOKEN_PLUS:
+            bin_type = EXPR_ADD;
+            break;
+          case TOKEN_MINUS:
+            bin_type = EXPR_SUB;
+            break;
+          case TOKEN_MUL:
+            bin_type = EXPR_MUL;
+            break;
+          case TOKEN_DIV:
+            bin_type = EXPR_DIV;
+            break;
+          case TOKEN_EQ:
+            bin_type = EXPR_EQ;
+            break;
+          case TOKEN_NEQ:
+            bin_type = EXPR_NEQ;
+            break;
+          case TOKEN_LT:
+            bin_type = EXPR_LT;
+            break;
+          case TOKEN_LTE:
+            bin_type = EXPR_LTE;
+            break;
+          case TOKEN_GT:
+            bin_type = EXPR_GT;
+            break;
+          case TOKEN_GTE:
+            bin_type = EXPR_GTE;
+            break;
+          default:
+            err = ERR_SYNTAX;
+            goto cleanup_stack;
+          }
+
+          reduced_node = expr_node_create(bin_type, first->node->line);
+          if (reduced_node == NULL) {
+            err = ERR_INTERNAL;
+            goto cleanup_stack;
+          }
+          reduced_node->left = first->node;
+          reduced_node->right = last->node;
+          first->node = NULL;
+          last->node = NULL;
+        } else {
+          err = ERR_SYNTAX;
+          goto cleanup_stack;
+        }
+      } else {
+        err = ERR_SYNTAX;
+        goto cleanup_stack;
+      }
+
+      stack.top = handle_start - 1;
+      PsaStackItem expr_item = {
+          .is_expr = true,
+          .has_handle = false,
+          .prec = PREC_ID,
+          .op_type = TOKEN_EOF,
+          .node = reduced_node,
+      };
+      err = psa_stack_push(&stack, expr_item);
+      if (err != ERR_OK) {
+        expr_tree_free(reduced_node);
+        goto cleanup_stack;
+      }
+      break;
+    }
+
+    case ACT_ERR:
+    default:
+      err = ERR_SYNTAX;
+      goto cleanup_stack;
+    }
+  }
+
+  return ERR_OK;
+
+cleanup_stack:
+  for (int i = 0; i <= stack.top; i++) {
+    if (stack.items[i].node != NULL) {
+      expr_tree_free(stack.items[i].node);
+    }
+  }
+  psa_clear_token(current_token);
+  return err;
 }
