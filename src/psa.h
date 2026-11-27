@@ -2,7 +2,7 @@
  * Projekt: Implementace prekladace imperativniho jazyka IFJ26
  * Autor: Lucas Neuman (xneumal00)
  * Poznamka: Nazvy promennych, komentare a opravy chyb (bugfixing) byly
- * vytvoreny s asistenci AI (Gemini)..
+ * vytvoreny s asistenci AI (Gemini).
  */
 
 #ifndef PSA_H

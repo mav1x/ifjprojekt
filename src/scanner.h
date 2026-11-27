@@ -1,8 +1,8 @@
 /**
- * Projekt: Implementace prekladace imperativniho jazyka IFJ26
- * Autor: Lucas Neuman (xneumal00)
- * Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
- * byly vytvoreny s asistenci AI (Gemini).
+- Projekt: Implementace prekladace imperativniho jazyka IFJ26
+- Autor: Lucas Neuman (xneumal00)
+- Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
+- byly vytvoreny s asistenci AI (Gemini).
  */
 
 #ifndef SCANNER_H
@@ -80,5 +80,7 @@ int scanner_init(FILE *source);
 void scanner_free(void);
 int get_next_token(Token *token);
 void token_free(Token *token);
+
+void scanner_unget_token(Token token);
 
 #endif // SCANNER_H

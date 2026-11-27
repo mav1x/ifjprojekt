@@ -1,8 +1,8 @@
 /**
- * Projekt: Implementace prekladace imperativniho jazyka IFJ26
- * Autor: Lucas Neuman (xneumal00)
- * Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing)
- * byly vytvoreny s asistenci AI (Gemini).
+- Projekt: Implementace prekladace imperativniho jazyka IFJ26
+- Autor: Lucas Neuman (xneumal00)
+* Poznamka: Casti kodu, nazvy promennych, komentare a opravy chyb (bugfixing) byly
+ * vytvoreny s asistenci AI (Gemini).
  */
 
 #include "scanner.h"
@@ -82,6 +82,13 @@ static bool at_line_start = true;
 static int paren_depth = 0;
 static bool eof_dedents_done = false;
 static bool saw_eol_since_last_token = false;
+static bool has_unget_token = false;
+static Token unget_tok;
+
+void scanner_unget_token(Token token) {
+  unget_tok = token;
+  has_unget_token = true;
+}
 
 static int read_char(void) {
   int c = fgetc(src_file);
@@ -705,6 +712,11 @@ int get_next_token(Token *token) {
   if (token == NULL) {
     return ERR_INTERNAL;
   }
+  if (has_unget_token) {
+    *token = unget_tok;
+    has_unget_token = false;
+    return ERR_OK;
+  }
   bool had_eol = saw_eol_since_last_token;
   int err = get_next_token_internal(token);
   if (err == ERR_OK) {
@@ -727,12 +739,14 @@ int scanner_init(FILE *source) {
   paren_depth = 0;
   eof_dedents_done = false;
   saw_eol_since_last_token = false;
+  has_unget_token = false;
   return buf_init();
 }
 
 void scanner_free(void) {
   buf_free();
   src_file = NULL;
+  has_unget_token = false;
 }
 
 void token_free(Token *token) {
