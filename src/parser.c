@@ -505,7 +505,7 @@ static int parse_param_list(ParserState *ps, FuncDef *func) {
   }
 }
 
-// Definice funkce: [@main EOL] def ID ( params ) [: Type] = body
+// Definice funkce: [@main [EOL]] def ID ( params ) [: Type] = body
 static int parse_func_def(ParserState *ps, FuncDef **out_func) {
   *out_func = NULL;
   bool is_main = false;
@@ -516,9 +516,7 @@ static int parse_func_def(ParserState *ps, FuncDef **out_func) {
     if (err != ERR_OK) {
       return err;
     }
-    if (ps->curr.type != TOKEN_EOL) {
-      return ERR_SYNTAX;
-    }
+    // Anotace muze byt na samostatnem radku i na radku s def
     err = skip_eols(ps);
     if (err != ERR_OK) {
       return err;
@@ -626,7 +624,7 @@ static int parse_func_def(ParserState *ps, FuncDef **out_func) {
   return ERR_OK;
 }
 
-// Povinny prolog: import "ifj26" EOL
+// Povinny prolog: import ifj26.* EOL
 static int parse_prolog(ParserState *ps) {
   int err = skip_eols(ps);
   if (err != ERR_OK) {
@@ -638,13 +636,17 @@ static int parse_prolog(ParserState *ps) {
     return err;
   }
 
-  if (ps->curr.type != TOKEN_STRING || ps->curr.value.str_val == NULL ||
+  if (ps->curr.type != TOKEN_ID || ps->curr.value.str_val == NULL ||
       strcmp(ps->curr.value.str_val, "ifj26") != 0) {
     return ERR_SYNTAX;
   }
-  token_free(&ps->curr);
-
-  err = parser_advance(ps);
+  err = expect_token(ps, TOKEN_ID);
+  if (err == ERR_OK) {
+    err = expect_token(ps, TOKEN_DOT);
+  }
+  if (err == ERR_OK) {
+    err = expect_token(ps, TOKEN_MUL);
+  }
   if (err != ERR_OK) {
     return err;
   }
@@ -680,6 +682,7 @@ int parse_program(Program **out_prog) {
     if (err != ERR_OK) {
       token_free(&ps.curr);
       program_free(prog);
+      free(prog);
       return err;
     }
 
@@ -690,6 +693,7 @@ int parse_program(Program **out_prog) {
     if (ps.curr.type != TOKEN_AT_MAIN && ps.curr.type != TOKEN_KW_DEF) {
       token_free(&ps.curr);
       program_free(prog);
+      free(prog);
       return ERR_SYNTAX;
     }
 
@@ -698,6 +702,7 @@ int parse_program(Program **out_prog) {
     if (err != ERR_OK) {
       token_free(&ps.curr);
       program_free(prog);
+      free(prog);
       return err;
     }
 
@@ -706,6 +711,7 @@ int parse_program(Program **out_prog) {
       func_free(func);
       token_free(&ps.curr);
       program_free(prog);
+      free(prog);
       return err;
     }
   }

@@ -10,21 +10,33 @@
 #include "datatype.h"
 #include "ir.h"
 #include "psa.h"
+#include "stmt.h"
+#include <stddef.h>
 
-// Vrati typ listu EXPR_ID (typ promenne) nebo EXPR_CALL uzivatelske funkce
-// (navratovy typ). Dodava semanticka analyza z tabulky symbolu
-// (Symbol.type ze symtable.h). TYPE_UNKNOWN se toleruje, ale nejlepsi je
-// generovat mezikod az po semanticke kontrole cele funkce, kdy jsou typy
-// vsech volanych funkci zname.
-typedef DataType (*IrTypeLookup)(const ExprNode *leaf, void *ctx);
+// Informace o listu EXPR_ID (promenna) nebo EXPR_CALL (uzivatelska funkce)
+typedef struct {
+  IrOperand op;            // Operand promenne; u funkce nepouzit
+  DataType type;           // Typ promenne nebo navratovy typ funkce
+  const DataType *params;  // Typy parametru funkce; NULL = nezname
+  size_t param_count;      // Pocet parametru funkce
+} IrSym;
 
-// Kontext generatoru; jmena promennych v ExprNode uz musi byt unikatni
-// (pripadne prejmenovani pri zastineni ma na starost semantika)
+// Najde promennou nebo funkci listu; vraci ERR_OK nebo ERR_SEM_DEF
+typedef int (*IrResolve)(void *ctx, const ExprNode *leaf, IrSym *out);
+
+// Kontext generatoru vyrazu
 typedef struct {
   IrProgram *prog;
-  IrTypeLookup type_of;
-  void *ctx; // Libovolna data pro callback (napr. ukazatel na symtable)
+  IrResolve resolve;
+  void *ctx; // Libovolna data pro callback
 } IrGen;
+
+// Prevede operand na typ want (Int -> Double); jinak pri neshode typu
+// vraci ERR_SEM_TYPE. TYPE_UNKNOWN = bez konverze.
+int ir_gen_convert(IrGen *g, IrOperand *op, DataType *type, DataType want);
+
+// Prelozi cely program (vsechny funkce a start programu) do mezikodu
+int ir_gen_program(const Program *src, IrProgram *prog);
 
 // Prelozi vyraz; *out je operand s vysledkem (konstanta, promenna nebo
 // docasna promenna), *out_type jeho typ. Operand muze ukazovat do stromu,

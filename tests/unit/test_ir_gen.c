@@ -106,8 +106,7 @@ static ExprNode *n_call(const char *name, bool builtin, ExprNode *arg) {
 }
 
 // Testovaci "tabulka symbolu": i* = Int, d* = Double, s* = String
-static DataType lookup(const ExprNode *leaf, void *ctx) {
-  (void)ctx;
+static DataType lookup_type(const ExprNode *leaf) {
   switch (leaf->value.str_val[0]) {
   case 'i':
     return TYPE_INT;
@@ -120,6 +119,14 @@ static DataType lookup(const ExprNode *leaf, void *ctx) {
   default:
     return TYPE_UNIT;
   }
+}
+
+static int lookup(void *ctx, const ExprNode *leaf, IrSym *out) {
+  (void)ctx;
+  IrOperand op = leaf->type == EXPR_ID ? ir_var(leaf->value.str_val)
+                                       : ir_none();
+  *out = (IrSym){op, lookup_type(leaf), NULL, 0};
+  return 0;
 }
 
 // x = i / 2 + d  ->  IDIV, INT2FLOAT, ADD
@@ -180,7 +187,7 @@ static void test_call(void) {
   ir_optimize(&p, OPT_ALL);
   check_prog("call", &p,
              "  CONCAT %t0, \"a\", s\n"
-             "  PARAM %t0\n"
+             "  PARAM %t0, 2\n" // Druhy operand = typ argumentu (String)
              "  CALL_BUILTIN 0, 1\n");
   ir_free(&p);
 }
