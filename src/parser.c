@@ -37,6 +37,14 @@ static int expect_token(ParserState *ps, TokenType expected) {
   return parser_advance(ps);
 }
 
+// Konec prikazu: konec radku, nebo strednik pred dalsim prikazem na radku
+static int expect_stmt_end(ParserState *ps) {
+  if (ps->curr.type == TOKEN_SEMICOLON) {
+    return expect_token(ps, TOKEN_SEMICOLON);
+  }
+  return expect_token(ps, TOKEN_EOL);
+}
+
 static bool is_type_token(TokenType t) {
   return t == TOKEN_KW_INT || t == TOKEN_KW_DOUBLE || t == TOKEN_KW_STRING ||
          t == TOKEN_KW_UNIT;
@@ -195,7 +203,7 @@ static int parse_stmt(ParserState *ps, Stmt **out_stmt) {
       return err;
     }
 
-    err = expect_token(ps, TOKEN_EOL);
+    err = expect_stmt_end(ps);
     if (err != ERR_OK) {
       free(var_name);
       expr_tree_free(init_expr);
@@ -330,14 +338,14 @@ static int parse_stmt(ParserState *ps, Stmt **out_stmt) {
     }
 
     ExprNode *ret_expr = NULL;
-    if (ps->curr.type != TOKEN_EOL) {
+    if (ps->curr.type != TOKEN_EOL && ps->curr.type != TOKEN_SEMICOLON) {
       err = psa_parse_expr(&ps->curr, &ret_expr);
       if (err != ERR_OK) {
         return err;
       }
     }
 
-    err = expect_token(ps, TOKEN_EOL);
+    err = expect_stmt_end(ps);
     if (err != ERR_OK) {
       expr_tree_free(ret_expr);
       return err;
@@ -382,7 +390,7 @@ static int parse_stmt(ParserState *ps, Stmt **out_stmt) {
         return err;
       }
 
-      err = expect_token(ps, TOKEN_EOL);
+      err = expect_stmt_end(ps);
       if (err != ERR_OK) {
         free(lhs_name);
         expr_tree_free(rhs);
@@ -413,7 +421,7 @@ static int parse_stmt(ParserState *ps, Stmt **out_stmt) {
     return err;
   }
 
-  err = expect_token(ps, TOKEN_EOL);
+  err = expect_stmt_end(ps);
   if (err != ERR_OK) {
     expr_tree_free(expr);
     return err;

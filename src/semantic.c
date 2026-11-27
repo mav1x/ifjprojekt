@@ -498,6 +498,38 @@ int sem_check_condition(SemanticContext *ctx, const ExprNode *cond_expr) {
   return ERR_OK;
 }
 
+int sem_func_declare(SemanticContext *ctx, const char *name,
+                     const DataType *param_types, size_t param_count,
+                     DataType ret_type) {
+  if (ctx == NULL || name == NULL ||
+      (param_count > 0 && param_types == NULL)) {
+    return ERR_INTERNAL;
+  }
+  // Vestavenou nebo uz deklarovanou funkci nemenime (redefinici odhali
+  // az sem_func_begin)
+  if (symtable_find(ctx->global_funcs, name) != NULL) {
+    return ERR_OK;
+  }
+  Symbol *func = NULL;
+  int rc = symtable_insert(ctx->global_funcs, name, &func);
+  if (rc != ERR_OK) {
+    return rc;
+  }
+  func->kind = SYM_FUNC;
+  func->is_defined = false;
+  func->has_explicit_ret = (ret_type != TYPE_UNKNOWN);
+  func->type = ret_type;
+  func->param_count = param_count;
+  if (param_count > 0) {
+    func->param_types = (DataType *)malloc(param_count * sizeof(DataType));
+    if (func->param_types == NULL) {
+      return ERR_INTERNAL;
+    }
+    memcpy(func->param_types, param_types, param_count * sizeof(DataType));
+  }
+  return ERR_OK;
+}
+
 int sem_func_begin(SemanticContext *ctx, const char *name,
                    const char **param_names, const DataType *param_types,
                    size_t param_count, DataType ret_type) {
@@ -594,21 +626,22 @@ int sem_check_return(SemanticContext *ctx, const ExprNode *ret_expr) {
 
   if (ret_expr == NULL) {
     // Samostatný 'return' je povolen pouze u funkcí s explicitním typem Unit
+    // (porušení pravidel návratové hodnoty je typová chyba 6)
     if (ctx->current_func->type != TYPE_UNIT) {
-      return ERR_SEM_OTHER;
+      return ERR_SEM_TYPE;
     }
     return ERR_OK;
-  }
-
-  // 'return expr' nesmí být u funkce s návratovým typem Unit
-  if (ctx->current_func->type == TYPE_UNIT) {
-    return ERR_SEM_OTHER;
   }
 
   DataType expr_type = TYPE_UNKNOWN;
   int rc = sem_check_expr(ctx, ret_expr, &expr_type);
   if (rc != ERR_OK) {
     return rc;
+  }
+
+  // Ve funkci typu Unit se hodnota 'return expr' vyhodnotí a zahodí
+  if (ctx->current_func->type == TYPE_UNIT) {
+    return ERR_OK;
   }
 
   if (!is_assignable(ctx->current_func->type, expr_type)) {

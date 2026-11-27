@@ -158,9 +158,9 @@ static void test_semantic_valid_and_errors(void) {
   ExprNode id_b = make_id("b");
   ExprNode sum = make_bin(EXPR_ADD, &id_a, &id_b);
 
-  // Samostatný return bez hodnoty ve funkci vracející Double -> ERR_SEM_OTHER
-  // (10)
-  assert(sem_check_return(ctx, NULL) == ERR_SEM_OTHER);
+  // Samostatný return bez hodnoty ve funkci vracející Double -> ERR_SEM_TYPE
+  // (6; zadání: porušení pravidel návratové hodnoty je typová chyba 6)
+  assert(sem_check_return(ctx, NULL) == ERR_SEM_TYPE);
 
   // Správný return a + b -> ERR_OK
   assert(sem_check_return(ctx, &sum) == ERR_OK);

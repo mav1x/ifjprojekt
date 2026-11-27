@@ -91,6 +91,21 @@ int sem_assign(SemanticContext *ctx, const char *name, const ExprNode *rhs_expr,
 int sem_check_condition(SemanticContext *ctx, const ExprNode *cond_expr);
 
 /**
+ * @brief Předem zaregistruje signaturu funkce, aby šlo zkontrolovat volání
+ * funkce definované až níže v souboru (dopředné volání, vzájemná rekurze).
+ * Vestavěnou nebo už deklarovanou funkci nemění.
+ * @param ctx Kontext sémantického analyzátoru.
+ * @param name Název funkce.
+ * @param param_types Pole typů parametrů.
+ * @param param_count Počet parametrů.
+ * @param ret_type Návratový typ, nebo TYPE_UNKNOWN pokud nebyl uveden.
+ * @return ERR_OK nebo ERR_INTERNAL.
+ */
+int sem_func_declare(SemanticContext *ctx, const char *name,
+                     const DataType *param_types, size_t param_count,
+                     DataType ret_type);
+
+/**
  * @brief Zpracuje hlavičku funkce (def jmeno(parametry): NavratovyTyp) a otevře
  * její scope.
  * @param ctx Kontext sémantického analyzátoru.

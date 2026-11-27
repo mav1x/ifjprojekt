@@ -43,6 +43,7 @@ TEST_DEPS_gen_stmt := gen_expr $(TEST_DEPS_gen_expr)
 TEST_DEPS_gen_func := gen_stmt $(TEST_DEPS_gen_stmt)
 TEST_DEPS_optimizer := ir
 TEST_DEPS_ir_gen := ir_gen_stmt ir optimizer psa scanner builtins
+TEST_DEPS_codegen := ir ir_gen ir_gen_stmt optimizer gen_builtins emit builtins
 
 .SECONDEXPANSION:
 $(OBJ_DIR)/tests/test_%: $(UNIT_DIR)/test_%.c $(OBJ_DIR)/%.o \
@@ -56,7 +57,7 @@ test-unit: $(UNIT_BINS)
 	done; exit $$status
 
 # Rucne psane testy a programy vygenerovane testy generatoru
-GEN_TESTS := $(addprefix $(OBJ_DIR)/tests/test_,gen_builtins gen_builtin_node gen_expr gen_stmt gen_func)
+GEN_TESTS := $(addprefix $(OBJ_DIR)/tests/test_,gen_builtins gen_builtin_node gen_expr gen_stmt gen_func codegen)
 
 test-code: $(GEN_TESTS)
 	@IC26INT="$(IC26INT)" sh tests/run_code_tests.sh tests/code
